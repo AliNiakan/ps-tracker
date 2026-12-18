@@ -44,7 +44,13 @@ jobs:
         run: flutter analyze --no-fatal-infos
 
       - name: Run automated tests
-        run: flutter test --reporter expanded
+        run: |
+          flutter test --reporter expanded > test.log 2>&1 || {
+            cat test.log
+            grep -E "FAILED|EXCEPTION|Expected:|Actual:|RenderFlex|MissingPlugin|Error" test.log | head -n 20 | while IFS= read -r l; do echo "::error::$l"; done
+            exit 1
+          }
+          cat test.log
 
       - name: Build Flutter Web
         env:
