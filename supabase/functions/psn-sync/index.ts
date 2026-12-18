@@ -52,7 +52,7 @@ async function getServiceAuthTokens(): Promise<{ accessToken: string } | null> {
 }
 
 async function syncGamesForTarget(
-  adminClient: ReturnType<typeof createClient>,
+  dbClient: ReturnType<typeof createClient>,
   authorization: { accessToken: string },
   appUserId: string,
   psnTargetAccountId: string,
@@ -60,6 +60,10 @@ async function syncGamesForTarget(
   warnings: string[],
 ): Promise<number> {
   const titlesRes = await getUserTitles(authorization, psnTargetAccountId, { limit: 100 });
+  if (!titlesRes.trophyTitles || titlesRes.trophyTitles.length === 0) {
+    warnings.push("PlayStation returned 0 trophy titles (check PSN Gaming History / Trophy privacy settings).");
+    return 0;
+  }
   const playtimeMap = new Map<string, number>();
   try {
     const playedGamesRes = await getUserPlayedGames(authorization, psnTargetAccountId, { limit: 100 });
@@ -78,23 +82,44 @@ async function syncGamesForTarget(
     const titleName = title.trophyTitleName ?? "Unknown Title";
     const platform = title.trophyTitlePlatform?.split(",")[0]?.trim() || "PS5";
 
-    const { data: gameRow } = await adminClient
+    const { data: existingGame } = await dbClient
       .from("games")
-      .upsert(
-        {
+      .select("id")
+      .eq("source", "psn")
+      .eq("external_id", title.npCommunicationId)
+      .maybeSingle();
+
+    let gameId = existingGame?.id as string | undefined;
+    if (gameId) {
+      await dbClient
+        .from("games")
+        .update({
+          title: titleName,
+          cover_url: title.trophyTitleIconUrl ?? null,
+          platforms: title.trophyTitlePlatform?.split(",").map((p: string) => p.trim()) ?? ["PS5"],
+          psn_np_comm_id: title.npCommunicationId,
+        })
+        .eq("id", gameId);
+    } else {
+      const { data: insertedGame, error: gameErr } = await dbClient
+        .from("games")
+        .insert({
           title: titleName,
           cover_url: title.trophyTitleIconUrl ?? null,
           platforms: title.trophyTitlePlatform?.split(",").map((p: string) => p.trim()) ?? ["PS5"],
           source: "psn",
           external_id: title.npCommunicationId,
           psn_np_comm_id: title.npCommunicationId,
-        },
-        { onConflict: "source,external_id" },
-      )
-      .select("id")
-      .single();
+        })
+        .select("id")
+        .single();
+      if (gameErr) {
+        warnings.push(`Game insert failed for ${titleName}: ${gameErr.message}`);
+      }
+      gameId = insertedGame?.id;
+    }
 
-    if (gameRow) {
+    if (gameId) {
       const e = title.earnedTrophies;
       const d = title.definedTrophies;
       const status = (e?.platinum ?? 0) > 0
@@ -103,17 +128,17 @@ async function syncGamesForTarget(
         ? "completed"
         : "playing";
 
-      const { data: existing } = await adminClient
+      const { data: existing } = await dbClient
         .from("user_games")
         .select("id, status, numeric_rating, tier, notes")
         .eq("user_id", appUserId)
-        .eq("game_id", gameRow.id)
+        .eq("game_id", gameId)
         .maybeSingle();
 
-      const { error: ugErr } = await adminClient.from("user_games").upsert(
+      const { error: ugErr } = await dbClient.from("user_games").upsert(
         {
           user_id: appUserId,
-          game_id: gameRow.id,
+          game_id: gameId,
           status: existing?.status ?? status,
           platform,
           numeric_rating: existing?.numeric_rating ?? null,
@@ -276,8 +301,9 @@ Deno.serve(async (req) => {
           isVerified,
           warnings,
         );
-      } catch {
-        warnings.push("Game trophy list is hidden by this player's PlayStation privacy settings.");
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        warnings.push(`Could not sync game library (${msg}). Ensure PSN trophy/game history is set to Anyone.`);
       }
 
       const { error: connErr } = await dbClient.from("connected_accounts").upsert(

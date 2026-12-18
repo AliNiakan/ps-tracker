@@ -26,7 +26,9 @@ CREATE TABLE IF NOT EXISTS public.games (
 
 CREATE INDEX IF NOT EXISTS idx_games_title ON public.games USING gin (to_tsvector('english', title));
 CREATE INDEX IF NOT EXISTS idx_games_psn_comm ON public.games (psn_np_comm_id) WHERE psn_np_comm_id IS NOT NULL;
-CREATE UNIQUE INDEX IF NOT EXISTS idx_games_source_ext ON public.games (source, external_id) WHERE external_id IS NOT NULL;
+DROP INDEX IF EXISTS public.idx_games_source_ext;
+ALTER TABLE public.games DROP CONSTRAINT IF EXISTS uq_games_source_ext;
+ALTER TABLE public.games ADD CONSTRAINT uq_games_source_ext UNIQUE (source, external_id);
 
 -- 2. User Profiles
 CREATE TABLE IF NOT EXISTS public.profiles (
