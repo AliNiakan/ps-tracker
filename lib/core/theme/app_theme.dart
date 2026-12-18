@@ -113,10 +113,10 @@ class AppTheme {
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: AppColors.bgSecondary,
-        indicatorColor: AppColors.psBlueSubtle,
+        indicatorColor: AppColors.bgElevated,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return textTheme.labelSmall?.copyWith(color: AppColors.psBlueBright);
+            return textTheme.labelSmall?.copyWith(color: AppColors.textPrimary);
           }
           return textTheme.labelSmall?.copyWith(color: AppColors.textMuted);
         }),

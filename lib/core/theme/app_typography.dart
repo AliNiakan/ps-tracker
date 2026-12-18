@@ -11,19 +11,21 @@ class AppTypography {
       displaySmall: base.displaySmall?.copyWith(
         fontSize: 28,
         fontWeight: FontWeight.w700,
-        letterSpacing: -0.5,
+        letterSpacing: -0.6,
+        height: 1.15,
         color: AppColors.textPrimary,
       ),
       headlineMedium: base.headlineMedium?.copyWith(
         fontSize: 22,
         fontWeight: FontWeight.w700,
-        letterSpacing: -0.3,
+        letterSpacing: -0.4,
+        height: 1.2,
         color: AppColors.textPrimary,
       ),
       headlineSmall: base.headlineSmall?.copyWith(
         fontSize: 18,
         fontWeight: FontWeight.w600,
-        letterSpacing: -0.2,
+        letterSpacing: -0.25,
         color: AppColors.textPrimary,
       ),
       titleLarge: base.titleLarge?.copyWith(
