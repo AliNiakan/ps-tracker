@@ -92,22 +92,8 @@ class _GameDetailScreenState extends ConsumerState<GameDetailScreen> {
                       children: [
                         RatingBadge(rating: rating, showLabel: true),
                         const Spacer(),
-                        DropdownButton<TierRank?>(
-                          value: tier ?? TierRank.fromRating(rating),
-                          hint: const Text('Tier'),
-                          items: [
-                            const DropdownMenuItem<TierRank?>(
-                              value: null,
-                              child: Text('No Tier'),
-                            ),
-                            ...TierRank.values.map(
-                              (t) => DropdownMenuItem<TierRank?>(
-                                value: t,
-                                child: Text(t.label),
-                              ),
-                            ),
-                          ],
-                          onChanged: (v) => setModalState(() => tier = v),
+                        TierBadge(
+                          tier: TierRank.fromRating(rating) ?? TierRank.b,
                         ),
                       ],
                     ),
@@ -366,12 +352,9 @@ class _GameDetailScreenState extends ConsumerState<GameDetailScreen> {
                         ],
                       ),
                       const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 12,
-                        runSpacing: 12,
+                      Row(
                         children: [
-                          SizedBox(
-                            width: 190,
+                          Expanded(
                             child: DropdownButtonFormField<GameStatus>(
                               value: userGame?.status ?? GameStatus.backlog,
                               decoration:
@@ -392,14 +375,15 @@ class _GameDetailScreenState extends ConsumerState<GameDetailScreen> {
                                               ? 'PS5'
                                               : game.platforms.first),
                                       numericRating: userGame?.numericRating,
-                                      tier: userGame?.tier,
+                                      tier: userGame?.effectiveTier,
                                       notes: _notesCtrl.text,
                                     );
                               },
                             ),
                           ),
+                          const SizedBox(width: 12),
                           SizedBox(
-                            width: 150,
+                            width: 130,
                             child: DropdownButtonFormField<String>(
                               value: userGame?.platform ??
                                   (game.platforms.isEmpty
@@ -421,41 +405,7 @@ class _GameDetailScreenState extends ConsumerState<GameDetailScreen> {
                                           userGame?.status ?? GameStatus.backlog,
                                       platform: p,
                                       numericRating: userGame?.numericRating,
-                                      tier: userGame?.tier,
-                                      notes: _notesCtrl.text,
-                                    );
-                              },
-                            ),
-                          ),
-                          SizedBox(
-                            width: 160,
-                            child: DropdownButtonFormField<TierRank?>(
-                              value: userGame?.effectiveTier,
-                              decoration:
-                                  const InputDecoration(labelText: 'Tier Rank'),
-                              items: [
-                                const DropdownMenuItem<TierRank?>(
-                                  value: null,
-                                  child: Text('Unranked'),
-                                ),
-                                ...TierRank.values.map((t) =>
-                                    DropdownMenuItem<TierRank?>(
-                                        value: t, child: Text(t.label))),
-                              ],
-                              onChanged: (t) async {
-                                await ref
-                                    .read(libraryProvider.notifier)
-                                    .addOrUpdateGame(
-                                      game: game,
-                                      status:
-                                          userGame?.status ?? GameStatus.backlog,
-                                      platform: userGame?.platform ??
-                                          (game.platforms.isEmpty
-                                              ? 'PS5'
-                                              : game.platforms.first),
-                                      numericRating: userGame?.numericRating,
-                                      tier: t,
-                                      clearTier: t == null,
+                                      tier: userGame?.effectiveTier,
                                       notes: _notesCtrl.text,
                                     );
                               },

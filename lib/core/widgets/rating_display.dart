@@ -217,41 +217,55 @@ class _FancyRatingPickerState extends State<FancyRatingPicker> {
                 ),
               ),
               const SizedBox(width: 10),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    isRated ? style.label : 'Not Rated Yet',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: isRated ? style.color : AppColors.textSecondary,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isRated ? style.label : 'Not Rated Yet',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: isRated ? style.color : AppColors.textSecondary,
+                      ),
                     ),
-                  ),
-                  Text(
-                    isRated
-                        ? 'Auto-assigned ${style.tier.label}'
-                        : 'Drag slider or tap a score',
-                    style: Theme.of(context).textTheme.bodySmall,
+                    Text(
+                      isRated
+                          ? 'Auto: ${style.tier.label}'
+                          : 'Drag slider or tap a score',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              if (isRated) ...[
+                const SizedBox(width: 6),
+                TierBadge(tier: style.tier, compact: true),
+                if (widget.onClear != null) ...[
+                  const SizedBox(width: 4),
+                  SizedBox(
+                    width: 28,
+                    height: 28,
+                    child: IconButton(
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                      tooltip: 'Clear Rating',
+                      onPressed: () {
+                        setState(() => _draft = null);
+                        widget.onClear!();
+                      },
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        size: 16,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
                   ),
                 ],
-              ),
-              const Spacer(),
-              if (isRated) ...[
-                TierBadge(tier: style.tier),
-                if (widget.onClear != null)
-                  IconButton(
-                    tooltip: 'Clear Rating',
-                    onPressed: () {
-                      setState(() => _draft = null);
-                      widget.onClear!();
-                    },
-                    icon: const Icon(
-                      Icons.close_rounded,
-                      size: 18,
-                      color: AppColors.textMuted,
-                    ),
-                  ),
               ],
             ],
           ),
@@ -285,32 +299,29 @@ class _FancyRatingPickerState extends State<FancyRatingPicker> {
           ),
           const SizedBox(height: 6),
           // Color legend & 1-tap quick score presets
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final preset in const [
-                  2.0,
-                  4.0,
-                  6.0,
-                  7.5,
-                  8.5,
-                  9.0,
-                  9.5,
-                  10.0,
-                ]) ...[
-                  _QuickScorePill(
-                    score: preset,
-                    selected: _draft == preset,
-                    onTap: () {
-                      setState(() => _draft = preset);
-                      widget.onCommit(preset);
-                    },
-                  ),
-                  const SizedBox(width: 6),
-                ],
-              ],
-            ),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final preset in const [
+                2.0,
+                4.0,
+                6.0,
+                7.5,
+                8.5,
+                9.0,
+                9.5,
+                10.0,
+              ])
+                _QuickScorePill(
+                  score: preset,
+                  selected: _draft == preset,
+                  onTap: () {
+                    setState(() => _draft = preset);
+                    widget.onCommit(preset);
+                  },
+                ),
+            ],
           ),
         ],
       ),
