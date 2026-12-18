@@ -42,13 +42,17 @@ class PsBadge extends StatelessWidget {
             Icon(icon, size: compact ? 11 : 13, color: color),
             const SizedBox(width: 4),
           ],
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: compact ? 10.5 : 11.5,
-              fontWeight: FontWeight.w600,
-              color: color,
-              letterSpacing: 0.2,
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: compact ? 10.5 : 11.5,
+                fontWeight: FontWeight.w600,
+                color: color,
+                letterSpacing: 0.2,
+              ),
             ),
           ),
         ],

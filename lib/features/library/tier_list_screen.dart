@@ -446,7 +446,7 @@ class _DraggableGameChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final card = Container(
-      width: 176,
+      width: 192,
       padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
         color: AppColors.bgElevated,
@@ -493,11 +493,13 @@ class _DraggableGameChip extends StatelessWidget {
             PopupMenuButton<String>(
               tooltip: 'Move tier',
               padding: EdgeInsets.zero,
-              iconSize: 16,
-              icon: const Icon(
-                Icons.more_vert_rounded,
-                size: 16,
-                color: AppColors.textMuted,
+              child: const Padding(
+                padding: EdgeInsets.all(3),
+                child: Icon(
+                  Icons.more_vert_rounded,
+                  size: 16,
+                  color: AppColors.textMuted,
+                ),
               ),
               onSelected: (value) {
                 if (value == 'unrank') {

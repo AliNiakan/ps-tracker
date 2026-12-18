@@ -119,13 +119,17 @@ class RatingBadge extends StatelessWidget {
             color: style.color,
           ),
           const SizedBox(width: 4),
-          Text(
-            text,
-            style: TextStyle(
-              fontSize: compact ? 11 : 12.5,
-              fontWeight: FontWeight.w800,
-              color: style.color,
-              height: 1.15,
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: compact ? 11 : 12.5,
+                fontWeight: FontWeight.w800,
+                color: style.color,
+                height: 1.15,
+              ),
             ),
           ),
         ],

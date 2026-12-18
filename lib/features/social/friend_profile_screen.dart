@@ -1428,7 +1428,7 @@ class _FriendTierListView extends StatelessWidget {
                                   borderRadius:
                                       BorderRadius.circular(AppSpacing.radiusSm),
                                   child: Container(
-                                    width: 158,
+                                    width: 172,
                                     padding: const EdgeInsets.all(6),
                                     decoration: BoxDecoration(
                                       color: AppColors.bgElevated,
