@@ -55,7 +55,7 @@ jobs:
           cp -n /tmp/ps_scaffold/android/settings.gradle* android/ || true
           cp -n /tmp/ps_scaffold/android/gradle.properties android/ || true
           cp -n /tmp/ps_scaffold/android/app/build.gradle* android/app/ || true
-          cp -rn /tmp/ps_scaffold/android/app/src/main/res/mipmap-* android/app/src/main/res/ || true
+          cp -rn /tmp/ps_scaffold/android/app/src/main/res/* android/app/src/main/res/ || true
           if [ -f android/app/build.gradle.kts ]; then
             sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/' android/app/build.gradle.kts
           elif [ -f android/app/build.gradle ]; then
@@ -83,7 +83,12 @@ jobs:
             --dart-define=SUPABASE_URL="${SUPABASE_URL}" \
             --dart-define=SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY}" \
             --dart-define=RAWG_API_KEY="${RAWG_API_KEY}" \
-            --dart-define=PSN_SYNC_FUNCTION_URL="${PSN_SYNC_FUNCTION_URL}"
+            --dart-define=PSN_SYNC_FUNCTION_URL="${PSN_SYNC_FUNCTION_URL}" > apk.log 2>&1 || {
+              cat apk.log
+              tail -n 30 apk.log | while IFS= read -r l; do echo "::error::$l"; done
+              exit 1
+            }
+          cat apk.log
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
