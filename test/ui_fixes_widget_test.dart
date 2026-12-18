@@ -221,8 +221,11 @@ void main() {
     expect(find.text('PSN Trophy Level 310'), findsOneWidget);
     expect(find.text('Currently Playing'), findsOneWidget);
     expect(find.text('Platinum Collection'), findsOneWidget);
+    await tester.binding.setSurfaceSize(null);
+  });
 
-    // Private bundle should hide library, trophies, stats, and reviews
+  testWidgets('FriendProfileScreen strictly hides private stats, trophies, library, and reviews',
+      (tester) async {
     const privateBundle = FriendProfileBundle(
       profile: UserProfile(
         id: 'friend-2',
@@ -235,6 +238,7 @@ void main() {
       canViewStats: false,
     );
 
+    await tester.binding.setSurfaceSize(const Size(412, 892));
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
