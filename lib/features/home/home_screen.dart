@@ -91,6 +91,21 @@ class HomeScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (profileState.errorMessage != null ||
+                      libraryState.errorMessage != null) ...[
+                    PsCard(
+                      borderColor: AppColors.warning.withValues(alpha: 0.5),
+                      child: Text(
+                        profileState.errorMessage ??
+                            libraryState.errorMessage!,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          color: AppColors.warning,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
                   // Overview Metrics & PSN Status
                   LayoutBuilder(
                     builder: (context, constraints) {

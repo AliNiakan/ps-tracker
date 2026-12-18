@@ -166,6 +166,19 @@ class _PsnConnectScreenState extends ConsumerState<PsnConnectScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (profileState.errorMessage != null) ...[
+                  PsCard(
+                    borderColor: AppColors.error.withValues(alpha: 0.5),
+                    child: Text(
+                      profileState.errorMessage!,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.error,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                ],
                 if (!backendReady) ...[
                   PsCard(
                     borderColor: AppColors.warning.withValues(alpha: 0.5),

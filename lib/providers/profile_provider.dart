@@ -123,9 +123,18 @@ class ProfileController extends StateNotifier<ProfileState> {
         final profile = profRes != null
             ? UserProfile.fromJson(profRes)
             : _defaultProfile();
+        if (profRes == null) {
+          await client.from('profiles').upsert(profile.toJson());
+        }
         final privacy = privRes != null
             ? PrivacySettings.fromJson(privRes)
             : PrivacySettings(userId: _uid);
+        if (privRes == null) {
+          await client.from('privacy_settings').upsert(privacy.toJson());
+        }
+        if (prefsRes == null) {
+          await client.from('user_preferences').upsert({'user_id': _uid});
+        }
         final psn = psnRes != null ? ConnectedPsnAccount.fromJson(psnRes) : null;
         final autoSync = prefsRes?['auto_sync_psn'] == true;
         final interval = (prefsRes?['sync_interval_hours'] as num?)?.toInt() ?? 12;

@@ -110,7 +110,7 @@ async function syncGamesForTarget(
         .eq("game_id", gameRow.id)
         .maybeSingle();
 
-      await adminClient.from("user_games").upsert(
+      const { error: ugErr } = await adminClient.from("user_games").upsert(
         {
           user_id: appUserId,
           game_id: gameRow.id,
@@ -135,7 +135,11 @@ async function syncGamesForTarget(
         },
         { onConflict: "user_id,game_id" },
       );
-      syncedGames++;
+      if (ugErr) {
+        warnings.push(`Failed saving ${titleName}: ${ugErr.message}`);
+      } else {
+        syncedGames++;
+      }
     }
   }
   return syncedGames;
@@ -172,6 +176,25 @@ Deno.serve(async (req) => {
     const payload = await req.json();
     const action = String(payload?.action ?? "sync");
     const verifyCode = verificationCodeForUser(user.id);
+
+    // Ensure profile row exists even if user registered before SQL migrations ran
+    const fallbackUsername = `player_${user.id.replaceAll("-", "").slice(0, 8)}`;
+    await adminClient.from("profiles").upsert(
+      {
+        id: user.id,
+        username: fallbackUsername,
+        display_name: user.email?.split("@")[0] ?? "PS Player",
+      },
+      { onConflict: "id", ignoreDuplicates: true },
+    );
+    await adminClient.from("privacy_settings").upsert(
+      { user_id: user.id, is_profile_public: true },
+      { onConflict: "user_id", ignoreDuplicates: true },
+    );
+    await adminClient.from("user_preferences").upsert(
+      { user_id: user.id },
+      { onConflict: "user_id", ignoreDuplicates: true },
+    );
 
     if (action === "disconnect") {
       await adminClient.from("psn_server_credentials").delete().eq("user_id", user.id);
@@ -255,7 +278,7 @@ Deno.serve(async (req) => {
         warnings.push("Game trophy list is hidden by this player's PlayStation privacy settings.");
       }
 
-      await adminClient.from("connected_accounts").upsert(
+      const { error: connErr } = await adminClient.from("connected_accounts").upsert(
         {
           user_id: user.id,
           provider: "psn",
@@ -277,6 +300,9 @@ Deno.serve(async (req) => {
         },
         { onConflict: "user_id,provider" },
       );
+      if (connErr) {
+        return jsonResponse({ error: `Database save failed: ${connErr.message}` }, 500);
+      }
 
       await adminClient
         .from("profiles")
