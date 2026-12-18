@@ -52,6 +52,8 @@ class GameCoverImage extends StatelessWidget {
           ? CachedNetworkImage(
               imageUrl: resolvedUrl,
               fit: fit,
+              memCacheWidth: 360,
+              fadeInDuration: const Duration(milliseconds: 140),
               placeholder: (_, __) => _FallbackCover(title: title),
               errorWidget: (_, __, ___) => _FallbackCover(title: title),
             )

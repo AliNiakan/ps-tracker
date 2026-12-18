@@ -8,6 +8,7 @@ import '../../core/utils/validators.dart';
 import '../../core/widgets/game_cover_image.dart';
 import '../../core/widgets/ps_badge.dart';
 import '../../core/widgets/ps_card.dart';
+import '../../core/widgets/rating_display.dart';
 import '../../core/widgets/trophy_icon.dart';
 import '../../models/game.dart';
 import '../../models/review.dart';
@@ -89,13 +90,10 @@ class _GameDetailScreenState extends ConsumerState<GameDetailScreen> {
                     const SizedBox(height: 12),
                     Row(
                       children: [
-                        Text(
-                          'Rating: ${rating.toStringAsFixed(1)} / 10',
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
+                        RatingBadge(rating: rating, showLabel: true),
                         const Spacer(),
                         DropdownButton<TierRank?>(
-                          value: tier,
+                          value: tier ?? TierRank.fromRating(rating),
                           hint: const Text('Tier'),
                           items: [
                             const DropdownMenuItem<TierRank?>(
@@ -118,11 +116,12 @@ class _GameDetailScreenState extends ConsumerState<GameDetailScreen> {
                       min: 1.0,
                       max: 10.0,
                       divisions: 18,
-                      activeColor: AppColors.psBlueBright,
+                      activeColor: RatingStyle.forScore(rating).color,
                       label: rating.toStringAsFixed(1),
-                      onChanged: (v) => setModalState(
-                        () => rating = (v * 2).round() / 2.0,
-                      ),
+                      onChanged: (v) => setModalState(() {
+                        rating = (v * 2).round() / 2.0;
+                        tier = TierRank.fromRating(rating);
+                      }),
                     ),
                     CheckboxListTile(
                       contentPadding: EdgeInsets.zero,
@@ -431,7 +430,7 @@ class _GameDetailScreenState extends ConsumerState<GameDetailScreen> {
                           SizedBox(
                             width: 160,
                             child: DropdownButtonFormField<TierRank?>(
-                              value: userGame?.tier,
+                              value: userGame?.effectiveTier,
                               decoration:
                                   const InputDecoration(labelText: 'Tier Rank'),
                               items: [
@@ -465,39 +464,10 @@ class _GameDetailScreenState extends ConsumerState<GameDetailScreen> {
                         ],
                       ),
                       const SizedBox(height: 16),
-                      Row(
-                        children: [
-                          Text(
-                            'Numeric Rating: ${userGame?.numericRating?.toStringAsFixed(1) ?? 'Unrated'}',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          const Spacer(),
-                          if (userGame?.numericRating != null)
-                            TextButton(
-                              onPressed: () => ref
-                                  .read(libraryProvider.notifier)
-                                  .addOrUpdateGame(
-                                    game: game,
-                                    status:
-                                        userGame?.status ?? GameStatus.backlog,
-                                    platform: userGame?.platform ?? 'PS5',
-                                    clearRating: true,
-                                    tier: userGame?.tier,
-                                    notes: _notesCtrl.text,
-                                  ),
-                              child: const Text('Clear'),
-                            ),
-                        ],
-                      ),
-                      Slider(
-                        value: userGame?.numericRating ?? 7.0,
-                        min: 1.0,
-                        max: 10.0,
-                        divisions: 18,
-                        activeColor: AppColors.gold,
-                        label: (userGame?.numericRating ?? 7.0).toStringAsFixed(1),
-                        onChanged: (val) async {
-                          final snapped = (val * 2).round() / 2.0;
+                      FancyRatingPicker(
+                        initialRating: userGame?.numericRating,
+                        onCommit: (snapped) async {
+                          final autoTier = TierRank.fromRating(snapped);
                           await ref
                               .read(libraryProvider.notifier)
                               .addOrUpdateGame(
@@ -508,7 +478,22 @@ class _GameDetailScreenState extends ConsumerState<GameDetailScreen> {
                                         ? 'PS5'
                                         : game.platforms.first),
                                 numericRating: snapped,
-                                tier: userGame?.tier,
+                                tier: autoTier,
+                                notes: _notesCtrl.text,
+                              );
+                        },
+                        onClear: () async {
+                          await ref
+                              .read(libraryProvider.notifier)
+                              .addOrUpdateGame(
+                                game: game,
+                                status: userGame?.status ?? GameStatus.backlog,
+                                platform: userGame?.platform ??
+                                    (game.platforms.isEmpty
+                                        ? 'PS5'
+                                        : game.platforms.first),
+                                clearRating: true,
+                                clearTier: true,
                                 notes: _notesCtrl.text,
                               );
                         },
@@ -738,10 +723,8 @@ class _GameDetailScreenState extends ConsumerState<GameDetailScreen> {
                               ),
                             if (review.numericRating != null) ...[
                               const SizedBox(width: 8),
-                              PsBadge(
-                                label:
-                                    '${review.numericRating!.toStringAsFixed(1)}/10',
-                                color: AppColors.gold,
+                              RatingBadge(
+                                rating: review.numericRating!,
                                 compact: true,
                               ),
                             ],

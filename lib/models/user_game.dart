@@ -24,22 +24,36 @@ enum GameStatus {
 }
 
 enum TierRank {
-  s('S', 'S Tier'),
-  a('A', 'A Tier'),
-  b('B', 'B Tier'),
-  c('C', 'C Tier'),
-  d('D', 'D Tier');
+  goat('GOAT', 'GOAT', '10.0'),
+  s('S', 'S Tier', '9.0 – 9.5'),
+  a('A', 'A Tier', '7.5 – 8.5'),
+  b('B', 'B Tier', '5.5 – 7.0'),
+  c('C', 'C Tier', '3.5 – 5.0'),
+  d('D', 'D Tier', '1.0 – 3.0');
 
-  const TierRank(this.value, this.label);
+  const TierRank(this.value, this.label, this.scoreRange);
   final String value;
   final String label;
+  final String scoreRange;
 
   static TierRank? fromString(String? raw) {
     if (raw == null || raw.isEmpty) return null;
+    final upper = raw.toUpperCase();
     for (final tier in TierRank.values) {
-      if (tier.value == raw.toUpperCase()) return tier;
+      if (tier.value == upper) return tier;
     }
     return null;
+  }
+
+  /// Automatically maps a 1.0–10.0 numeric rating to its Tier Rank.
+  static TierRank? fromRating(double? rating) {
+    if (rating == null) return null;
+    if (rating >= 10.0) return TierRank.goat;
+    if (rating >= 9.0) return TierRank.s;
+    if (rating >= 7.5) return TierRank.a;
+    if (rating >= 5.5) return TierRank.b;
+    if (rating >= 3.5) return TierRank.c;
+    return TierRank.d;
   }
 }
 
@@ -97,6 +111,8 @@ class UserGame extends Equatable {
   final DateTime? startedAt;
   final DateTime? completedAt;
   final DateTime? updatedAt;
+
+  TierRank? get effectiveTier => tier ?? TierRank.fromRating(numericRating);
 
   int get totalEarnedTrophies =>
       earnedPlatinum + earnedGold + earnedSilver + earnedBronze;

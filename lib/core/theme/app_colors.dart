@@ -40,9 +40,10 @@ class AppColors {
   static const Color bronze = Color(0xFFC47B48);
 
   // Tier Ranking Colors
+  static const Color tierGoat = Color(0xFFFFD166);
   static const Color tierS = Color(0xFFE5B84B);
   static const Color tierA = Color(0xFF2E93F5);
-  static const Color tierB = Color(0xFF7C5CFF);
-  static const Color tierC = Color(0xFF22C55E);
-  static const Color tierD = Color(0xFF94A3B8);
+  static const Color tierB = Color(0xFF22C55E);
+  static const Color tierC = Color(0xFFF59E0B);
+  static const Color tierD = Color(0xFFEF4444);
 }

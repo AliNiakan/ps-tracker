@@ -120,7 +120,7 @@ CREATE TABLE IF NOT EXISTS public.user_games (
     ),
     platform TEXT NOT NULL DEFAULT 'PS5',
     numeric_rating NUMERIC(3, 1) CHECK (numeric_rating IS NULL OR (numeric_rating >= 1.0 AND numeric_rating <= 10.0 AND mod(numeric_rating * 2, 1) = 0)),
-    tier TEXT CHECK (tier IS NULL OR tier IN ('S', 'A', 'B', 'C', 'D')),
+    tier TEXT CHECK (tier IS NULL OR tier IN ('GOAT', 'S', 'A', 'B', 'C', 'D')),
     playtime_minutes INTEGER CHECK (playtime_minutes IS NULL OR playtime_minutes >= 0),
     last_played_at TIMESTAMPTZ,
     earned_platinum INTEGER NOT NULL DEFAULT 0,
@@ -195,7 +195,7 @@ CREATE TABLE IF NOT EXISTS public.game_reviews (
     user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
     game_id UUID NOT NULL REFERENCES public.games(id) ON DELETE CASCADE,
     numeric_rating NUMERIC(3, 1) CHECK (numeric_rating IS NULL OR (numeric_rating >= 1.0 AND numeric_rating <= 10.0 AND mod(numeric_rating * 2, 1) = 0)),
-    tier TEXT CHECK (tier IS NULL OR tier IN ('S', 'A', 'B', 'C', 'D')),
+    tier TEXT CHECK (tier IS NULL OR tier IN ('GOAT', 'S', 'A', 'B', 'C', 'D')),
     title TEXT NOT NULL CHECK (char_length(title) >= 1 AND char_length(title) <= 140),
     body TEXT NOT NULL CHECK (char_length(body) >= 1),
     has_spoilers BOOLEAN NOT NULL DEFAULT false,
@@ -213,7 +213,7 @@ CREATE TABLE IF NOT EXISTS public.game_rankings (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
     game_id UUID NOT NULL REFERENCES public.games(id) ON DELETE CASCADE,
-    tier TEXT NOT NULL CHECK (tier IN ('S', 'A', 'B', 'C', 'D')),
+    tier TEXT NOT NULL CHECK (tier IN ('GOAT', 'S', 'A', 'B', 'C', 'D')),
     rank_position INTEGER NOT NULL DEFAULT 0,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (user_id, game_id)
@@ -849,4 +849,17 @@ CREATE POLICY "Users manage own journal images" ON storage.objects
     FOR ALL TO authenticated
     USING (bucket_id = 'journal-images' AND (storage.foldername(name))[1] = auth.uid()::text)
     WITH CHECK (bucket_id = 'journal-images' AND (storage.foldername(name))[1] = auth.uid()::text);
+
+-- Allow GOAT tier in user_games, game_reviews, and game_rankings
+ALTER TABLE public.user_games DROP CONSTRAINT IF EXISTS user_games_tier_check;
+ALTER TABLE public.user_games ADD CONSTRAINT user_games_tier_check
+    CHECK (tier IS NULL OR tier IN ('GOAT', 'S', 'A', 'B', 'C', 'D'));
+
+ALTER TABLE public.game_reviews DROP CONSTRAINT IF EXISTS game_reviews_tier_check;
+ALTER TABLE public.game_reviews ADD CONSTRAINT game_reviews_tier_check
+    CHECK (tier IS NULL OR tier IN ('GOAT', 'S', 'A', 'B', 'C', 'D'));
+
+ALTER TABLE public.game_rankings DROP CONSTRAINT IF EXISTS game_rankings_tier_check;
+ALTER TABLE public.game_rankings ADD CONSTRAINT game_rankings_tier_check
+    CHECK (tier IN ('GOAT', 'S', 'A', 'B', 'C', 'D'));
 

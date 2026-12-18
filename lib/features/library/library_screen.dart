@@ -10,6 +10,7 @@ import '../../core/widgets/ps_badge.dart';
 import '../../core/widgets/ps_card.dart';
 import '../../core/widgets/ps_empty_state.dart';
 import '../../core/widgets/ps_skeleton.dart';
+import '../../core/widgets/rating_display.dart';
 import '../../models/game.dart';
 import '../../models/user_game.dart';
 import '../../providers/library_provider.dart';
@@ -186,10 +187,18 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       appBar: AppBar(
         title: const Text('Game Library'),
         actions: [
-          IconButton(
-            tooltip: 'Tier List & Rankings',
-            onPressed: () => context.push('/tier-list'),
-            icon: const Icon(Icons.view_list_rounded),
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              ),
+              onPressed: () => context.push('/tier-list'),
+              icon: const Icon(Icons.view_list_rounded,
+                  size: 18, color: AppColors.tierGoat),
+              label: const Text('Tier Table'),
+            ),
           ),
           IconButton(
             tooltip: 'Add Game Manually',
@@ -362,6 +371,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                           ),
                           child: GridView.builder(
                             padding: const EdgeInsets.all(AppSpacing.md),
+                            cacheExtent: 600,
                             itemCount: items.length,
                             gridDelegate:
                                 const SliverGridDelegateWithMaxCrossAxisExtent(
@@ -422,11 +432,11 @@ class _LibraryGameCard extends StatelessWidget {
                     compact: true,
                   ),
                 ),
-                if (ug.tier != null)
+                if (ug.effectiveTier != null)
                   Positioned(
                     top: 6,
                     right: 6,
-                    child: TierBadge(tier: ug.tier!, compact: true),
+                    child: TierBadge(tier: ug.effectiveTier!, compact: true),
                   ),
               ],
             ),
@@ -450,14 +460,7 @@ class _LibraryGameCard extends StatelessWidget {
               ),
               if (ug.numericRating != null) ...[
                 const SizedBox(width: 6),
-                Text(
-                  ug.numericRating!.toStringAsFixed(1),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.gold,
-                  ),
-                ),
+                RatingBadge(rating: ug.numericRating!, compact: true),
               ],
             ],
           ),

@@ -79,6 +79,7 @@ class TierBadge extends StatelessWidget {
   final bool compact;
 
   Color get _color => switch (tier) {
+        TierRank.goat => AppColors.tierGoat,
         TierRank.s => AppColors.tierS,
         TierRank.a => AppColors.tierA,
         TierRank.b => AppColors.tierB,
@@ -88,23 +89,39 @@ class TierBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isGoat = tier == TierRank.goat;
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: compact ? 7 : 10,
         vertical: compact ? 3 : 4,
       ),
       decoration: BoxDecoration(
-        color: _color.withValues(alpha: 0.16),
+        color: _color.withValues(alpha: isGoat ? 0.22 : 0.16),
         borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-        border: Border.all(color: _color.withValues(alpha: 0.5)),
-      ),
-      child: Text(
-        compact ? tier.value : tier.label,
-        style: TextStyle(
-          fontSize: compact ? 11 : 12,
-          fontWeight: FontWeight.w700,
-          color: _color,
+        border: Border.all(
+          color: _color.withValues(alpha: isGoat ? 0.75 : 0.5),
         ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (isGoat) ...[
+            Icon(
+              Icons.workspace_premium_rounded,
+              size: compact ? 12 : 14,
+              color: _color,
+            ),
+            const SizedBox(width: 3),
+          ],
+          Text(
+            compact ? tier.value : tier.label,
+            style: TextStyle(
+              fontSize: compact ? 11 : 12,
+              fontWeight: FontWeight.w800,
+              color: _color,
+            ),
+          ),
+        ],
       ),
     );
   }

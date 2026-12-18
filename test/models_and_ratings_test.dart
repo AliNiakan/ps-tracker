@@ -133,6 +133,17 @@ void main() {
       expect(sTier.map((e) => e.gameId).toList(), ['2', '1']);
     });
 
+    test('TierRank.fromRating auto-maps scores 1-10 into D..GOAT', () {
+      expect(TierRank.fromRating(null), isNull);
+      expect(TierRank.fromRating(10.0), TierRank.goat);
+      expect(TierRank.fromRating(9.5), TierRank.s);
+      expect(TierRank.fromRating(9.0), TierRank.s);
+      expect(TierRank.fromRating(8.0), TierRank.a);
+      expect(TierRank.fromRating(6.5), TierRank.b);
+      expect(TierRank.fromRating(4.0), TierRank.c);
+      expect(TierRank.fromRating(2.0), TierRank.d);
+    });
+
     test('RatingComparisonEntry requires >= 3 ratings for community average', () {
       const game = Game(id: 'g1', title: 'Returnal');
       const insufficient = RatingComparisonEntry(

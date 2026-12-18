@@ -43,6 +43,8 @@ class PsAvatar extends StatelessWidget {
         child: CachedNetworkImage(
           imageUrl: resolved,
           fit: BoxFit.cover,
+          memCacheWidth: 160,
+          fadeInDuration: const Duration(milliseconds: 140),
           placeholder: (_, __) => fallback,
           errorWidget: (_, __, ___) => fallback,
         ),

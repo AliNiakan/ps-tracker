@@ -40,11 +40,14 @@ class LibraryState extends Equatable {
   final String? errorMessage;
 
   List<UserGame> gamesForTier(TierRank tier) {
-    final list = games.where((g) => g.tier == tier).toList();
+    final list = games.where((g) => g.effectiveTier == tier).toList();
     list.sort((a, b) {
       final posA = tierOrder[a.gameId] ?? 9999;
       final posB = tierOrder[b.gameId] ?? 9999;
       if (posA != posB) return posA.compareTo(posB);
+      final ra = a.numericRating ?? -1;
+      final rb = b.numericRating ?? -1;
+      if (ra != rb) return rb.compareTo(ra);
       return a.game.title.compareTo(b.game.title);
     });
     return list;
@@ -339,6 +342,11 @@ class LibraryController extends StateNotifier<LibraryState> {
       (g) => g.gameId == syncedGame.id || g.game.title.toLowerCase() == syncedGame.title.toLowerCase(),
     );
 
+    final effectiveTier = clearTier
+        ? null
+        : (tier ??
+            (numericRating != null ? TierRank.fromRating(numericRating) : null));
+
     final updatedItem = existingIdx >= 0
         ? state.games[existingIdx].copyWith(
             game: syncedGame,
@@ -347,7 +355,7 @@ class LibraryController extends StateNotifier<LibraryState> {
             platform: platform,
             numericRating: numericRating,
             clearRating: clearRating,
-            tier: tier,
+            tier: effectiveTier,
             clearTier: clearTier,
             playtimeMinutes: playtimeMinutes,
             notes: notes,
@@ -361,7 +369,7 @@ class LibraryController extends StateNotifier<LibraryState> {
             status: status,
             platform: platform,
             numericRating: numericRating,
-            tier: tier,
+            tier: effectiveTier,
             playtimeMinutes: playtimeMinutes,
             notes: notes ?? '',
             updatedAt: DateTime.now(),
@@ -384,12 +392,12 @@ class LibraryController extends StateNotifier<LibraryState> {
             onConflict: 'user_id,game_id',
           );
 
-      if (tier != null) {
+      if (effectiveTier != null) {
         await client.from('game_rankings').upsert(
           {
             'user_id': _uid,
             'game_id': syncedGame.id,
-            'tier': tier.value,
+            'tier': effectiveTier.value,
             'rank_position': state.tierOrder[syncedGame.id] ?? 0,
           },
           onConflict: 'user_id,game_id',
