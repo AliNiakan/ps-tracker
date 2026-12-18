@@ -64,18 +64,29 @@ class _TierListScreenState extends ConsumerState<TierListScreen> {
                 : () => ref.read(libraryProvider.notifier).load(),
             icon: const Icon(Icons.refresh_rounded),
           ),
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: SegmentedButton<int>(
-              segments: const [
-                ButtonSegment(value: 0, label: Text('Tier Table')),
-                ButtonSegment(value: 1, label: Text('By Rating')),
-              ],
-              selected: {_tabIndex},
-              onSelectionChanged: (s) => setState(() => _tabIndex = s.first),
+        ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(52),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              0,
+              AppSpacing.md,
+              AppSpacing.sm,
+            ),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: SegmentedButton<int>(
+                segments: const [
+                  ButtonSegment(value: 0, label: Text('Tier Table')),
+                  ButtonSegment(value: 1, label: Text('By Rating')),
+                ],
+                selected: {_tabIndex},
+                onSelectionChanged: (s) => setState(() => _tabIndex = s.first),
+              ),
             ),
           ),
-        ],
+        ),
       ),
       body: library.isLoading && library.games.isEmpty
           ? const Center(child: CircularProgressIndicator())
