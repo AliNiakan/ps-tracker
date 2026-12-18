@@ -419,7 +419,8 @@ class _FriendProfileScreenState extends ConsumerState<FriendProfileScreen> {
                                 const SizedBox(width: 10),
                             itemBuilder: (context, idx) {
                               final ft = bundle.featuredTrophies[idx];
-                              final isPlat = ft.trophyType == 'platinum';
+                              final isPlat =
+                                  ft.trophyType == TrophyType.platinum;
                               return SizedBox(
                                 width: 230,
                                 child: PsCard(
@@ -510,9 +511,9 @@ class _FriendProfileScreenState extends ConsumerState<FriendProfileScreen> {
                                           .textTheme
                                           .titleMedium,
                                     ),
-                                    if (bundle.latestGoty!.reason.isNotEmpty)
+                                    if (bundle.latestGoty!.notes.isNotEmpty)
                                       Text(
-                                        bundle.latestGoty!.reason,
+                                        bundle.latestGoty!.notes,
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
                                         style: Theme.of(context)
@@ -1319,9 +1320,10 @@ class _FriendAnticipatedSection extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (item.countdownDays != null && item.countdownDays! >= 0)
+                if (item.expectedReleaseDate != null)
                   PsBadge(
-                    label: '${item.countdownDays}d',
+                    label:
+                        DateFormatters.countdownLabel(item.expectedReleaseDate),
                     color: AppColors.psBlueBright,
                     compact: true,
                   ),

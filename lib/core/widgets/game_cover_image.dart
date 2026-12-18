@@ -48,8 +48,9 @@ class GameCoverImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final resolvedUrl = resolveImageUrl(coverUrl);
-    final innerRadius =
-        isPlatinum ? (borderRadius - 2.2).clamp(2.0, borderRadius) : borderRadius;
+    final double innerRadius = isPlatinum
+        ? (borderRadius - 2.2).clamp(2.0, borderRadius).toDouble()
+        : borderRadius;
     final clippedCover = ClipRRect(
       borderRadius: BorderRadius.circular(innerRadius),
       child: resolvedUrl != null
@@ -86,7 +87,7 @@ class GameCoverImage extends StatelessWidget {
               decoration: BoxDecoration(
                 color: AppColors.bgPrimary,
                 borderRadius: BorderRadius.circular(
-                  (borderRadius - 1.2).clamp(2.0, borderRadius),
+                  (borderRadius - 1.2).clamp(2.0, borderRadius).toDouble(),
                 ),
               ),
               child: clippedCover,

@@ -107,7 +107,7 @@ class _TierListScreenState extends ConsumerState<TierListScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 if (rankedCount == 0) ...[
-                                  PsEmptyState(
+                                  const PsEmptyState(
                                     icon: Icons.emoji_events_outlined,
                                     title: 'No ranked games yet',
                                     message:
