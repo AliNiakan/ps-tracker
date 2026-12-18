@@ -979,93 +979,106 @@ class _TrophyProgressSection extends StatelessWidget {
           onAction: account != null ? onOpenTrophyRoom : onOpenPsnConnect,
         ),
         const SizedBox(height: AppSpacing.sm),
-        Container(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          decoration: BoxDecoration(
-            color: AppColors.bgSecondary,
-            borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-            border: const Border(
-              left: BorderSide(color: AppColors.psBlue, width: 3),
-              top: BorderSide(color: AppColors.border),
-              right: BorderSide(color: AppColors.border),
-              bottom: BorderSide(color: AppColors.border),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+          child: Container(
+            decoration: BoxDecoration(
+              color: AppColors.bgSecondary,
+              borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Stack(
+              children: [
+                const Positioned(
+                  left: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: 3,
+                  child: ColoredBox(color: AppColors.psBlue),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: account == null
+                      ? Row(
+                          children: [
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Connect PlayStation Network',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                  SizedBox(height: 3),
+                                  Text(
+                                    'Enter your PSN Online ID to sync trophy level, rarity, and progress.',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            ElevatedButton(
+                              onPressed: onOpenPsnConnect,
+                              child: const Text('Connect'),
+                            ),
+                          ],
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Text(
+                                  'Level ${account.trophyLevel}',
+                                  style:
+                                      Theme.of(context).textTheme.headlineSmall,
+                                ),
+                                const SizedBox(width: 10),
+                                PsBadge(
+                                  label:
+                                      account.isVerified ? 'Verified' : 'Synced',
+                                  color: account.isVerified
+                                      ? AppColors.psBlueBright
+                                      : AppColors.textSecondary,
+                                  compact: true,
+                                ),
+                                const Spacer(),
+                                Text(
+                                  '${account.trophyProgress}% to Lv.${account.trophyLevel + 1}',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(2),
+                              child: LinearProgressIndicator(
+                                value: account.trophyProgress / 100,
+                                minHeight: 4,
+                                backgroundColor: AppColors.bgElevated,
+                                color: AppColors.psBlueBright,
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            TrophyCountsRow(
+                              platinum: account.platinumCount,
+                              gold: account.goldCount,
+                              silver: account.silverCount,
+                              bronze: account.bronzeCount,
+                            ),
+                          ],
+                        ),
+                ),
+              ],
             ),
           ),
-          child: account == null
-              ? Row(
-                  children: [
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Connect PlayStation Network',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                          SizedBox(height: 3),
-                          Text(
-                            'Enter your PSN Online ID to sync trophy level, rarity, and progress.',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    ElevatedButton(
-                      onPressed: onOpenPsnConnect,
-                      child: const Text('Connect'),
-                    ),
-                  ],
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          'Level ${account.trophyLevel}',
-                          style: Theme.of(context).textTheme.headlineSmall,
-                        ),
-                        const SizedBox(width: 10),
-                        PsBadge(
-                          label: account.isVerified ? 'Verified' : 'Synced',
-                          color: account.isVerified
-                              ? AppColors.psBlueBright
-                              : AppColors.textSecondary,
-                          compact: true,
-                        ),
-                        const Spacer(),
-                        Text(
-                          '${account.trophyProgress}% to Lv.${account.trophyLevel + 1}',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(2),
-                      child: LinearProgressIndicator(
-                        value: account.trophyProgress / 100,
-                        minHeight: 4,
-                        backgroundColor: AppColors.bgElevated,
-                        color: AppColors.psBlueBright,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    TrophyCountsRow(
-                      platinum: account.platinumCount,
-                      gold: account.goldCount,
-                      silver: account.silverCount,
-                      bronze: account.bronzeCount,
-                    ),
-                  ],
-                ),
         ),
         if (nearCompletion.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.md),
