@@ -1,9 +1,8 @@
-import 'dart:async';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../features/auth/auth_controller.dart';
-import '../models/game.dart';
+import '../models/lists.dart';
 import '../models/profile.dart';
 import '../models/review.dart';
 import '../models/social.dart';
