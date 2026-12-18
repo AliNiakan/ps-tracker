@@ -969,13 +969,14 @@ class _TrophyProgressSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final account = psn;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _SectionHeader(
           title: 'Trophy Progress',
-          actionLabel: psn != null ? 'Trophy Room' : 'Link PSN',
-          onAction: psn != null ? onOpenTrophyRoom : onOpenPsnConnect,
+          actionLabel: account != null ? 'Trophy Room' : 'Link PSN',
+          onAction: account != null ? onOpenTrophyRoom : onOpenPsnConnect,
         ),
         const SizedBox(height: AppSpacing.sm),
         Container(
@@ -990,7 +991,7 @@ class _TrophyProgressSection extends StatelessWidget {
               bottom: BorderSide(color: AppColors.border),
             ),
           ),
-          child: psn == null
+          child: account == null
               ? Row(
                   children: [
                     const Expanded(
@@ -1028,20 +1029,20 @@ class _TrophyProgressSection extends StatelessWidget {
                     Row(
                       children: [
                         Text(
-                          'Level ${psn.trophyLevel}',
+                          'Level ${account.trophyLevel}',
                           style: Theme.of(context).textTheme.headlineSmall,
                         ),
                         const SizedBox(width: 10),
                         PsBadge(
-                          label: psn.isVerified ? 'Verified' : 'Synced',
-                          color: psn.isVerified
+                          label: account.isVerified ? 'Verified' : 'Synced',
+                          color: account.isVerified
                               ? AppColors.psBlueBright
                               : AppColors.textSecondary,
                           compact: true,
                         ),
                         const Spacer(),
                         Text(
-                          '${psn.trophyProgress}% to Lv.${psn.trophyLevel + 1}',
+                          '${account.trophyProgress}% to Lv.${account.trophyLevel + 1}',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
@@ -1050,7 +1051,7 @@ class _TrophyProgressSection extends StatelessWidget {
                     ClipRRect(
                       borderRadius: BorderRadius.circular(2),
                       child: LinearProgressIndicator(
-                        value: psn.trophyProgress / 100,
+                        value: account.trophyProgress / 100,
                         minHeight: 4,
                         backgroundColor: AppColors.bgElevated,
                         color: AppColors.psBlueBright,
@@ -1058,10 +1059,10 @@ class _TrophyProgressSection extends StatelessWidget {
                     ),
                     const SizedBox(height: 14),
                     TrophyCountsRow(
-                      platinum: psn.platinumCount,
-                      gold: psn.goldCount,
-                      silver: psn.silverCount,
-                      bronze: psn.bronzeCount,
+                      platinum: account.platinumCount,
+                      gold: account.goldCount,
+                      silver: account.silverCount,
+                      bronze: account.bronzeCount,
                     ),
                   ],
                 ),
