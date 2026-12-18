@@ -41,7 +41,13 @@ jobs:
         run: flutter pub get
 
       - name: Run static analysis
-        run: flutter analyze --no-fatal-infos
+        run: |
+          flutter analyze --no-fatal-infos > analyze.log 2>&1 || {
+            cat analyze.log
+            grep -E "error •|warning •|error -|warning -" analyze.log | head -n 25 | while IFS= read -r l; do echo "::error::$l"; done
+            exit 1
+          }
+          cat analyze.log
 
       - name: Run automated tests
         run: |
