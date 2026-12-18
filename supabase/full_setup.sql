@@ -783,6 +783,14 @@ CREATE POLICY "Authenticated users can send allowed notifications" ON public.not
     FOR INSERT TO authenticated
     WITH CHECK (auth.uid() = actor_id OR auth.uid() = user_id);
 
+-- Explicit schema, table, and function grants for anon & authenticated roles (RLS still enforces row access)
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authenticated;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated;
+REVOKE ALL ON TABLE public.psn_server_credentials FROM anon, authenticated;
+GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO anon, authenticated;
+
 -- Enable Realtime on notifications and activities (idempotent)
 DO $$
 BEGIN
