@@ -1,7 +1,8 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' hide AuthState;
 import '../features/auth/auth_controller.dart';
+import '../models/game.dart';
 import '../models/lists.dart';
 import '../models/profile.dart';
 import '../models/review.dart';
@@ -543,18 +544,12 @@ class SocialController extends StateNotifier<SocialState> {
     return FriendProfileBundle(
       profile: UserProfile.fromJson(profRow),
       psnAccount: psnRow != null ? ConnectedPsnAccount.fromJson(psnRow) : null,
-      games: (gamesRows as List<dynamic>)
-          .map((e) => UserGame.fromJson(e as Map<String, dynamic>))
-          .toList(),
-      reviews: (reviewRows as List<dynamic>)
-          .map((e) => GameReview.fromJson(e as Map<String, dynamic>))
-          .toList(),
-      featuredTrophies: (featuredRows as List<dynamic>)
-          .map((e) => FeaturedTrophy.fromJson(e as Map<String, dynamic>))
-          .toList(),
-      latestGoty: (gotyRows as List<dynamic>).isNotEmpty
-          ? GameOfTheYear.fromJson(gotyRows.first as Map<String, dynamic>)
-          : null,
+      games: gamesRows.map((e) => UserGame.fromJson(e)).toList(),
+      reviews: reviewRows.map((e) => GameReview.fromJson(e)).toList(),
+      featuredTrophies:
+          featuredRows.map((e) => FeaturedTrophy.fromJson(e)).toList(),
+      latestGoty:
+          gotyRows.isNotEmpty ? GameOfTheYear.fromJson(gotyRows.first) : null,
     );
   }
 
