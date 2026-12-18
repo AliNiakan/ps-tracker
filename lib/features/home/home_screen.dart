@@ -1,3 +1,4 @@
+import 'dart:ui' show FontFeature;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -13,6 +14,7 @@ import '../../core/widgets/rating_display.dart';
 import '../../core/widgets/trophy_icon.dart';
 import '../../models/lists.dart';
 import '../../models/profile.dart';
+import '../../models/social.dart';
 import '../../models/user_game.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/profile_provider.dart';
@@ -426,7 +428,7 @@ class HomeScreen extends ConsumerWidget {
   }
 
   List<_HomeActivityItem> _buildHomeActivityItems({
-    required List<dynamic> socialActivities,
+    required List<SocialActivity> socialActivities,
     required List<UserGame> recentGames,
   }) {
     if (socialActivities.isNotEmpty) {
