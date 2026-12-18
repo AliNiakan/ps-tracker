@@ -349,12 +349,17 @@ class _FriendProfileScreenState extends ConsumerState<FriendProfileScreen> {
                             children: [
                               Row(
                                 children: [
-                                  Text(
-                                    'PSN Trophy Level ${psn.trophyLevel}',
-                                    style:
-                                        Theme.of(context).textTheme.titleMedium,
+                                  Expanded(
+                                    child: Text(
+                                      'PSN Trophy Level ${psn.trophyLevel}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleMedium,
+                                    ),
                                   ),
-                                  const Spacer(),
+                                  const SizedBox(width: 8),
                                   Text(
                                     '${psn.trophyProgress}% to next level',
                                     style:
@@ -757,7 +762,7 @@ class _FriendProfileScreenState extends ConsumerState<FriendProfileScreen> {
               children: [
                 Icon(Icons.lock_outline_rounded, color: AppColors.textMuted),
                 SizedBox(width: 10),
-                Text('Reviews are private.'),
+                Expanded(child: Text('Reviews are private.')),
               ],
             ),
           );
@@ -967,8 +972,14 @@ class _FriendPosterShelf extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text(title, style: Theme.of(context).textTheme.titleLarge),
-            const Spacer(),
+            Expanded(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            ),
             TextButton(
               onPressed: onViewAll,
               child: const Text('View all'),
@@ -1192,8 +1203,14 @@ class _FriendWantToPlaySection extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text('Want to Play', style: Theme.of(context).textTheme.titleLarge),
-            const Spacer(),
+            Expanded(
+              child: Text(
+                'Want to Play',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            ),
             if (onViewAll != null)
               TextButton(onPressed: onViewAll, child: const Text('View all')),
           ],
@@ -1266,9 +1283,14 @@ class _FriendAnticipatedSection extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text("Can't Wait For",
-                style: Theme.of(context).textTheme.titleLarge),
-            const Spacer(),
+            Expanded(
+              child: Text(
+                "Can't Wait For",
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            ),
             if (onViewAll != null)
               TextButton(onPressed: onViewAll, child: const Text('View all')),
           ],
