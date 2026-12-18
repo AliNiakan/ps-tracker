@@ -67,7 +67,22 @@ jobs:
         run: flutter pub get
 
       - name: Run static analysis
-        run: flutter analyze
+        run: |
+          set +e
+          flutter analyze > analyze.log 2>&1
+          EXIT_CODE=$?
+          cat analyze.log
+          python3 -c '
+          import re
+          with open("analyze.log") as f:
+            for line in f:
+              m = re.match(r"^\s*(error|warning|info)\s+•\s+(.*?)\s+•\s+([^:]+):(\d+):\d+\s+•\s+(.*)$", line)
+              if m:
+                lvl, msg, path, ln, code = m.groups()
+                gh_lvl = "error" if lvl == "error" else ("warning" if lvl == "warning" else "notice")
+                print(f"::{gh_lvl} file={path},line={ln}::{code}: {msg}")
+          '
+          exit $EXIT_CODE
 
       - name: Run automated tests
         run: flutter test --reporter expanded
