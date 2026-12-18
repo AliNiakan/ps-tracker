@@ -9,14 +9,23 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+DROP TRIGGER IF EXISTS trg_games_updated_at ON public.games;
 CREATE TRIGGER trg_games_updated_at BEFORE UPDATE ON public.games FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+DROP TRIGGER IF EXISTS trg_profiles_updated_at ON public.profiles;
 CREATE TRIGGER trg_profiles_updated_at BEFORE UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+DROP TRIGGER IF EXISTS trg_privacy_updated_at ON public.privacy_settings;
 CREATE TRIGGER trg_privacy_updated_at BEFORE UPDATE ON public.privacy_settings FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+DROP TRIGGER IF EXISTS trg_prefs_updated_at ON public.user_preferences;
 CREATE TRIGGER trg_prefs_updated_at BEFORE UPDATE ON public.user_preferences FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+DROP TRIGGER IF EXISTS trg_connected_updated_at ON public.connected_accounts;
 CREATE TRIGGER trg_connected_updated_at BEFORE UPDATE ON public.connected_accounts FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+DROP TRIGGER IF EXISTS trg_user_games_updated_at ON public.user_games;
 CREATE TRIGGER trg_user_games_updated_at BEFORE UPDATE ON public.user_games FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+DROP TRIGGER IF EXISTS trg_reviews_updated_at ON public.game_reviews;
 CREATE TRIGGER trg_reviews_updated_at BEFORE UPDATE ON public.game_reviews FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+DROP TRIGGER IF EXISTS trg_rankings_updated_at ON public.game_rankings;
 CREATE TRIGGER trg_rankings_updated_at BEFORE UPDATE ON public.game_rankings FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+DROP TRIGGER IF EXISTS trg_friend_requests_updated_at ON public.friend_requests;
 CREATE TRIGGER trg_friend_requests_updated_at BEFORE UPDATE ON public.friend_requests FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
 -- Automatically provision profile, privacy_settings (public by default), and user_preferences on signup

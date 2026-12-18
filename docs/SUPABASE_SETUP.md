@@ -10,12 +10,9 @@ PS Tracker uses **Supabase Free Tier** (Auth, PostgreSQL with Row Level Security
 
 ## 2. Run Database Migrations
 
-Execute the SQL files in `supabase/migrations/` in exact order via the **Supabase SQL Editor** (or `supabase db push` with Supabase CLI):
+Open **SQL Editor → New Query** in your Supabase Dashboard and paste [supabase/full_setup.sql](../supabase/full_setup.sql), then click **Run**.
 
-1. `supabase/migrations/0001_initial_schema.sql` — creates normalized tables, constraints, and indexes.
-2. `supabase/migrations/0002_functions_and_triggers.sql` — creates `handle_new_user` (auto-provisions profile & public privacy settings), `can_view_section`, `accept_friend_request`, `remove_friend`, and `block_user`.
-3. `supabase/migrations/0003_rls_policies.sql` — enables Row Level Security across every table and enables Realtime on `notifications` and `activities`.
-4. `supabase/migrations/0004_storage_buckets.sql` — creates `avatars`, `covers`, and `journal-images` buckets with size limits and owner-scoped policies.
+*(Alternatively, execute the 4 individual files in `supabase/migrations/` in order: `0001_initial_schema.sql` → `0002_functions_and_triggers.sql` → `0003_rls_policies.sql` → `0004_storage_buckets.sql`.)*
 
 ## 3. Configure Auth Redirect URLs
 

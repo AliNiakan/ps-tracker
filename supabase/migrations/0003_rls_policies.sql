@@ -166,6 +166,15 @@ CREATE POLICY "Authenticated users can send allowed notifications" ON public.not
     FOR INSERT TO authenticated
     WITH CHECK (auth.uid() = actor_id OR auth.uid() = user_id);
 
--- Enable Realtime on notifications and activities
-ALTER PUBLICATION supabase_realtime ADD TABLE public.notifications;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.activities;
+-- Enable Realtime on notifications and activities (idempotent)
+DO $$
+BEGIN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.notifications;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+DO $$
+BEGIN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.activities;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
