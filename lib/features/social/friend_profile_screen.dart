@@ -880,7 +880,7 @@ class _FriendProfileScreenState extends ConsumerState<FriendProfileScreen> {
               maxCrossAxisExtent: 340,
               mainAxisSpacing: 10,
               crossAxisSpacing: 10,
-              mainAxisExtent: 136,
+              mainAxisExtent: 152,
             ),
             itemBuilder: (context, index) => _FriendGameCard(ug: filtered[index]),
           ),

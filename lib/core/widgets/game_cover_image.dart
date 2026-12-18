@@ -123,24 +123,27 @@ class _FallbackCover extends StatelessWidget {
       ),
       padding: const EdgeInsets.all(AppSpacing.xs),
       child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.sports_esports_rounded,
-              color: AppColors.psBlueBright,
-              size: 24,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              initials.isEmpty ? 'PS' : initials,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textSecondary,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.sports_esports_rounded,
+                color: AppColors.psBlueBright,
+                size: 24,
               ),
-            ),
-          ],
+              const SizedBox(height: 4),
+              Text(
+                initials.isEmpty ? 'PS' : initials,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
