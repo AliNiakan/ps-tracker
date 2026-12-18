@@ -70,6 +70,20 @@ class _FriendProfileScreenState extends ConsumerState<FriendProfileScreen> {
   }
 
   @override
+  void didUpdateWidget(covariant FriendProfileScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.userId != widget.userId) {
+      _selectedTab = _FriendSectionTab.overview;
+      _platformFilter = null;
+      _searchCtrl.clear();
+      _revealedSpoilers.clear();
+      _future = ref
+          .read(socialProvider.notifier)
+          .fetchUserProfileBundle(widget.userId);
+    }
+  }
+
+  @override
   void dispose() {
     _searchCtrl.dispose();
     super.dispose();
