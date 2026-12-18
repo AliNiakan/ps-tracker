@@ -50,10 +50,10 @@ jobs:
           import re
           with open("analyze.log") as f:
             for line in f:
-              m = re.match(r"^\s*(error|warning|info)\s+•\s+(.*?)\s+•\s+([^:]+):(\d+):\d+\s+•\s+(.*)$", line)
+              m = re.match(r"^\s*(error|warning)\s+•\s+(.*?)\s+•\s+([^:]+):(\d+):\d+\s+•\s+(.*)$", line)
               if m:
                 lvl, msg, path, ln, code = m.groups()
-                gh_lvl = "error" if lvl == "error" else ("warning" if lvl == "warning" else "notice")
+                gh_lvl = "error" if lvl == "error" else "warning"
                 print(f"::{gh_lvl} file={path},line={ln}::{code}: {msg}")
           '
           exit $EXIT_CODE
