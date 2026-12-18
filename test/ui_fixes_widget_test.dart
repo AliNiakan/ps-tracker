@@ -28,7 +28,7 @@ void main() {
       (tester) async {
     await tester.pumpWidget(
       MaterialApp(
-        theme: AppTheme.dark(),
+        theme: AppTheme.darkTheme(),
         home: const Scaffold(
           backgroundColor: Colors.white,
           body: Stack(
@@ -59,7 +59,7 @@ void main() {
       (tester) async {
     await tester.pumpWidget(
       MaterialApp(
-        theme: AppTheme.dark(),
+        theme: AppTheme.darkTheme(),
         home: const Scaffold(
           body: Center(
             child: GameCoverImage(
@@ -120,7 +120,7 @@ void main() {
             }),
           ],
           child: MaterialApp(
-            theme: AppTheme.dark(),
+            theme: AppTheme.darkTheme(),
             home: const TierListScreen(),
           ),
         ),
@@ -209,7 +209,7 @@ void main() {
           socialProvider.overrideWith((ref) => _FakeSocialController(publicBundle)),
         ],
         child: MaterialApp(
-          theme: AppTheme.dark(),
+          theme: AppTheme.darkTheme(),
           home: const FriendProfileScreen(userId: 'friend-1'),
         ),
       ),
@@ -242,7 +242,7 @@ void main() {
           socialProvider.overrideWith((ref) => _FakeSocialController(privateBundle)),
         ],
         child: MaterialApp(
-          theme: AppTheme.dark(),
+          theme: AppTheme.darkTheme(),
           home: const FriendProfileScreen(userId: 'friend-2'),
         ),
       ),

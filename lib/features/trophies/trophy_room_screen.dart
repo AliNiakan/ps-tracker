@@ -9,7 +9,6 @@ import '../../core/widgets/ps_card.dart';
 import '../../core/widgets/ps_empty_state.dart';
 import '../../core/widgets/trophy_icon.dart';
 import '../../models/game.dart';
-import '../../models/user_game.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/profile_provider.dart';
 

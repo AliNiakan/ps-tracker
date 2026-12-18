@@ -9,7 +9,6 @@ import '../../core/utils/date_formatters.dart';
 import '../../core/widgets/game_cover_image.dart';
 import '../../core/widgets/ps_badge.dart';
 import '../../core/widgets/ps_card.dart';
-import '../../models/user_game.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/profile_provider.dart';
 
