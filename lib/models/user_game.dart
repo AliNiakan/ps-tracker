@@ -2,9 +2,10 @@ import 'package:equatable/equatable.dart';
 import 'game.dart';
 
 enum GameStatus {
+  none('none', 'No Status'),
   playing('playing', 'Playing'),
   completed('completed', 'Completed'),
-  platinumed('platinumed', 'Platinumed'),
+  platinumed('platinumed', 'Platinum'),
   replaying('replaying', 'Replaying'),
   backlog('backlog', 'Backlog'),
   onHold('on_hold', 'On Hold'),
@@ -16,9 +17,10 @@ enum GameStatus {
   final String label;
 
   static GameStatus fromString(String? raw) {
+    if (raw == null || raw.isEmpty) return GameStatus.none;
     return GameStatus.values.firstWhere(
       (e) => e.value == raw,
-      orElse: () => GameStatus.backlog,
+      orElse: () => GameStatus.none,
     );
   }
 }
@@ -63,7 +65,8 @@ class UserGame extends Equatable {
     required this.userId,
     required this.gameId,
     required this.game,
-    this.status = GameStatus.backlog,
+    this.status = GameStatus.none,
+    this.isManualStatus = false,
     this.platform = 'PS5',
     this.numericRating,
     this.tier,
@@ -91,6 +94,7 @@ class UserGame extends Equatable {
   final String gameId;
   final Game game;
   final GameStatus status;
+  final bool isManualStatus;
   final String platform;
   final double? numericRating;
   final TierRank? tier;
@@ -113,6 +117,41 @@ class UserGame extends Equatable {
   final DateTime? updatedAt;
 
   TierRank? get effectiveTier => tier ?? TierRank.fromRating(numericRating);
+
+  /// True when the user has actually earned the Platinum trophy (or manually
+  /// recorded Platinum on an unverified entry).
+  bool get isPlatinum =>
+      earnedPlatinum > 0 ||
+      (status == GameStatus.platinumed && (!isPsnVerified || isManualStatus));
+
+  /// Normalized status combining trophy truth with manual selections:
+  /// - Earned Platinum always displays as Platinum, never Completed.
+  /// - Auto-synced 0% PSN titles with 0 earned trophies do not qualify as Playing.
+  GameStatus get effectiveStatus {
+    if (isPlatinum) return GameStatus.platinumed;
+    if (status == GameStatus.playing &&
+        isPsnVerified &&
+        !isManualStatus &&
+        trophyProgress == 0 &&
+        totalEarnedTrophies == 0) {
+      return GameStatus.none;
+    }
+    if (status == GameStatus.platinumed &&
+        isPsnVerified &&
+        !isManualStatus &&
+        earnedPlatinum == 0) {
+      return trophyProgress == 100 ? GameStatus.completed : GameStatus.none;
+    }
+    return status;
+  }
+
+  /// Completed without Platinum trophy.
+  bool get isCompletedWithoutPlatinum =>
+      !isPlatinum && effectiveStatus == GameStatus.completed;
+
+  bool get isCurrentlyPlaying =>
+      effectiveStatus == GameStatus.playing ||
+      effectiveStatus == GameStatus.replaying;
 
   int get totalEarnedTrophies =>
       earnedPlatinum + earnedGold + earnedSilver + earnedBronze;
@@ -138,6 +177,7 @@ class UserGame extends Equatable {
       gameId: json['game_id']?.toString() ?? nestedGame.id,
       game: nestedGame,
       status: GameStatus.fromString(json['status']?.toString()),
+      isManualStatus: json['is_manual_status'] == true,
       platform: json['platform']?.toString() ?? 'PS5',
       numericRating: (json['numeric_rating'] as num?)?.toDouble(),
       tier: TierRank.fromString(json['tier']?.toString()),
@@ -174,6 +214,7 @@ class UserGame extends Equatable {
         'user_id': userId,
         'game_id': gameId,
         'status': status.value,
+        'is_manual_status': isManualStatus,
         'platform': platform,
         'numeric_rating': numericRating,
         'tier': tier?.value,
@@ -201,6 +242,7 @@ class UserGame extends Equatable {
     String? gameId,
     Game? game,
     GameStatus? status,
+    bool? isManualStatus,
     String? platform,
     double? numericRating,
     bool clearRating = false,
@@ -230,6 +272,7 @@ class UserGame extends Equatable {
       gameId: gameId ?? this.gameId,
       game: game ?? this.game,
       status: status ?? this.status,
+      isManualStatus: isManualStatus ?? this.isManualStatus,
       platform: platform ?? this.platform,
       numericRating: clearRating ? null : (numericRating ?? this.numericRating),
       tier: clearTier ? null : (tier ?? this.tier),
@@ -259,6 +302,7 @@ class UserGame extends Equatable {
         userId,
         gameId,
         status,
+        isManualStatus,
         platform,
         numericRating,
         tier,

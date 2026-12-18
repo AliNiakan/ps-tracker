@@ -509,47 +509,164 @@ class SocialController extends StateNotifier<SocialState> {
       throw StateError('This profile is private or unavailable.');
     }
 
-    final gamesRows = await client
-        .from('user_games')
-        .select('*, games(*)')
-        .eq('user_id', targetUserId)
-        .order('updated_at', ascending: false);
+    Future<bool> checkSection(String section) async {
+      try {
+        final res = await client.rpc(
+          'can_view_section',
+          params: {
+            'viewer_id': _auth.userId,
+            'owner_id': targetUserId,
+            'section_name': section,
+          },
+        );
+        if (res is bool) return res;
+      } catch (_) {}
+      return true;
+    }
 
-    final reviewRows = await client
-        .from('game_reviews')
-        .select('*, games(*)')
-        .eq('user_id', targetUserId)
-        .order('reviewed_at', ascending: false);
+    final visibility = await Future.wait([
+      checkSection('library'),
+      checkSection('trophies'),
+      checkSection('reviews'),
+      checkSection('stats'),
+    ]);
+    final canViewLibrary = visibility[0];
+    final canViewTrophies = visibility[1];
+    final canViewReviews = visibility[2];
+    final canViewStats = visibility[3];
 
-    final featuredRows = await client
-        .from('featured_trophies')
-        .select()
-        .eq('user_id', targetUserId)
-        .order('display_order');
+    Future<List<dynamic>> safeList(Future<List<dynamic>> future) async {
+      try {
+        return await future;
+      } catch (_) {
+        return const [];
+      }
+    }
 
-    final psnRow = await client
-        .from('connected_accounts')
-        .select()
-        .eq('user_id', targetUserId)
-        .eq('provider', 'psn')
-        .maybeSingle();
+    Future<Map<String, dynamic>?> safeSingle(
+        Future<Map<String, dynamic>?> future) async {
+      try {
+        return await future;
+      } catch (_) {
+        return null;
+      }
+    }
 
-    final gotyRows = await client
-        .from('game_of_the_year')
-        .select('*, games(*)')
-        .eq('user_id', targetUserId)
-        .order('year', ascending: false)
-        .limit(1);
+    final results = await Future.wait([
+      canViewLibrary
+          ? safeList(client
+              .from('user_games')
+              .select('*, games(*)')
+              .eq('user_id', targetUserId)
+              .order('last_played_at', ascending: false, nullsFirst: false)
+              .order('updated_at', ascending: false))
+          : Future.value(const <dynamic>[]),
+      canViewReviews
+          ? safeList(client
+              .from('game_reviews')
+              .select('*, games(*)')
+              .eq('user_id', targetUserId)
+              .order('reviewed_at', ascending: false))
+          : Future.value(const <dynamic>[]),
+      canViewTrophies
+          ? safeList(client
+              .from('featured_trophies')
+              .select()
+              .eq('user_id', targetUserId)
+              .order('display_order'))
+          : Future.value(const <dynamic>[]),
+      canViewTrophies
+          ? safeSingle(client
+              .from('connected_accounts')
+              .select()
+              .eq('user_id', targetUserId)
+              .eq('provider', 'psn')
+              .maybeSingle())
+          : Future.value(null),
+      canViewLibrary
+          ? safeList(client
+              .from('game_of_the_year')
+              .select('*, games(*)')
+              .eq('user_id', targetUserId)
+              .order('year', ascending: false)
+              .limit(1))
+          : Future.value(const <dynamic>[]),
+      canViewLibrary
+          ? safeList(client
+              .from('game_rankings')
+              .select()
+              .eq('user_id', targetUserId))
+          : Future.value(const <dynamic>[]),
+      canViewLibrary
+          ? safeList(client
+              .from('want_to_play')
+              .select('*, games(*)')
+              .eq('user_id', targetUserId)
+              .order('priority', ascending: false))
+          : Future.value(const <dynamic>[]),
+      canViewLibrary
+          ? safeList(client
+              .from('anticipated_games')
+              .select()
+              .eq('user_id', targetUserId)
+              .order('priority', ascending: false))
+          : Future.value(const <dynamic>[]),
+    ]);
+
+    final gamesRows = results[0] as List<dynamic>;
+    final reviewRows = results[1] as List<dynamic>;
+    final featuredRows = results[2] as List<dynamic>;
+    final psnRow = results[3] as Map<String, dynamic>?;
+    final gotyRows = results[4] as List<dynamic>;
+    final rankingRows = results[5] as List<dynamic>;
+    final wantRows = results[6] as List<dynamic>;
+    final anticipatedRows = results[7] as List<dynamic>;
+
+    final tierOrder = <String, int>{};
+    final rankingTiers = <String, TierRank>{};
+    for (final raw in rankingRows) {
+      final m = raw as Map<String, dynamic>;
+      final gid = m['game_id']?.toString();
+      if (gid != null) {
+        tierOrder[gid] = (m['rank_position'] as num?)?.toInt() ?? 0;
+        final t = TierRank.fromString(m['tier']?.toString());
+        if (t != null) rankingTiers[gid] = t;
+      }
+    }
+
+    final games = gamesRows.map((e) {
+      var ug = UserGame.fromJson(e as Map<String, dynamic>);
+      final mergedTier = ug.tier ?? rankingTiers[ug.gameId];
+      if (mergedTier != ug.tier) {
+        ug = ug.copyWith(tier: mergedTier);
+      }
+      return ug;
+    }).toList();
 
     return FriendProfileBundle(
       profile: UserProfile.fromJson(profRow),
       psnAccount: psnRow != null ? ConnectedPsnAccount.fromJson(psnRow) : null,
-      games: gamesRows.map((e) => UserGame.fromJson(e)).toList(),
-      reviews: reviewRows.map((e) => GameReview.fromJson(e)).toList(),
-      featuredTrophies:
-          featuredRows.map((e) => FeaturedTrophy.fromJson(e)).toList(),
-      latestGoty:
-          gotyRows.isNotEmpty ? GameOfTheYear.fromJson(gotyRows.first) : null,
+      games: games,
+      reviews: reviewRows
+          .map((e) => GameReview.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      featuredTrophies: featuredRows
+          .map((e) => FeaturedTrophy.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      latestGoty: gotyRows.isNotEmpty
+          ? GameOfTheYear.fromJson(gotyRows.first as Map<String, dynamic>)
+          : null,
+      wantToPlay: wantRows
+          .map((e) => WantToPlayItem.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      anticipated: anticipatedRows
+          .map((e) => AnticipatedGame.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      tierOrder: tierOrder,
+      canViewLibrary: canViewLibrary,
+      canViewTrophies: canViewTrophies,
+      canViewReviews: canViewReviews,
+      canViewStats: canViewStats,
     );
   }
 
@@ -568,6 +685,13 @@ class FriendProfileBundle {
     this.reviews = const [],
     this.featuredTrophies = const [],
     this.latestGoty,
+    this.wantToPlay = const [],
+    this.anticipated = const [],
+    this.tierOrder = const {},
+    this.canViewLibrary = true,
+    this.canViewTrophies = true,
+    this.canViewReviews = true,
+    this.canViewStats = true,
   });
 
   final UserProfile profile;
@@ -576,6 +700,67 @@ class FriendProfileBundle {
   final List<GameReview> reviews;
   final List<FeaturedTrophy> featuredTrophies;
   final GameOfTheYear? latestGoty;
+  final List<WantToPlayItem> wantToPlay;
+  final List<AnticipatedGame> anticipated;
+  final Map<String, int> tierOrder;
+  final bool canViewLibrary;
+  final bool canViewTrophies;
+  final bool canViewReviews;
+  final bool canViewStats;
+
+  List<UserGame> get currentlyPlayingGames =>
+      games.where((g) => g.isCurrentlyPlaying).toList();
+
+  List<UserGame> get platinumGames =>
+      games.where((g) => g.isPlatinum).toList();
+
+  List<UserGame> get completedGames =>
+      games.where((g) => g.isCompletedWithoutPlatinum).toList();
+
+  List<UserGame> get recentlyPlayedGames {
+    final played = games
+        .where((g) =>
+            g.lastPlayedAt != null ||
+            g.trophyProgress > 0 ||
+            (g.playtimeMinutes ?? 0) > 0 ||
+            g.isCurrentlyPlaying ||
+            g.isPlatinum ||
+            g.isCompletedWithoutPlatinum)
+        .toList();
+    played.sort((a, b) {
+      final da = a.lastPlayedAt ?? a.updatedAt ?? DateTime(1990);
+      final db = b.lastPlayedAt ?? b.updatedAt ?? DateTime(1990);
+      return db.compareTo(da);
+    });
+    return played;
+  }
+
+  List<UserGame> gamesForTier(TierRank tier) {
+    final list = games.where((g) => g.effectiveTier == tier).toList();
+    list.sort((a, b) {
+      final posA = tierOrder[a.gameId] ?? 9999;
+      final posB = tierOrder[b.gameId] ?? 9999;
+      if (posA != posB) return posA.compareTo(posB);
+      final ra = a.numericRating ?? -1;
+      final rb = b.numericRating ?? -1;
+      if (ra != rb) return rb.compareTo(ra);
+      return a.game.title.compareTo(b.game.title);
+    });
+    return list;
+  }
+
+  double? get averageRating {
+    final rated = games.where((g) => g.numericRating != null).toList();
+    if (rated.isEmpty) return null;
+    return rated.fold<double>(0, (acc, g) => acc + g.numericRating!) /
+        rated.length;
+  }
+
+  double? get averageTrophyProgress {
+    if (games.isEmpty) return null;
+    return games.fold<int>(0, (acc, g) => acc + g.trophyProgress) /
+        games.length;
+  }
 }
 
 final socialProvider =

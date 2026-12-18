@@ -66,9 +66,7 @@ class _WrappedScreenState extends ConsumerState<WrappedScreen> {
     }).toList();
 
     final completed = yearGames
-        .where((g) =>
-            g.status == GameStatus.completed ||
-            g.status == GameStatus.platinumed)
+        .where((g) => g.isCompletedWithoutPlatinum)
         .length;
     final platinums =
         yearGames.fold<int>(0, (acc, g) => acc + g.earnedPlatinum);

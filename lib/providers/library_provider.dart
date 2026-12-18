@@ -53,15 +53,10 @@ class LibraryState extends Equatable {
     return list;
   }
 
-  int get completedCount => games
-      .where((g) =>
-          g.status == GameStatus.completed || g.status == GameStatus.platinumed)
-      .length;
+  int get completedCount =>
+      games.where((g) => g.isCompletedWithoutPlatinum).length;
 
-  int get platinumGameCount => games
-      .where((g) =>
-          g.status == GameStatus.platinumed || g.earnedPlatinum > 0)
-      .length;
+  int get platinumGameCount => games.where((g) => g.isPlatinum).length;
 
   double? get averageRating {
     final rated = games.where((g) => g.numericRating != null).toList();
@@ -130,6 +125,7 @@ class LibraryController extends StateNotifier<LibraryState> {
   final AuthState _auth;
   final _cache = LocalCacheService.instance;
   static const _uuid = Uuid();
+  final Set<String> _manualStatusGameIds = {};
 
   String get _uid => _auth.userId ?? AuthController.localPreviewUserId;
   String get _cacheKey => 'library_bundle_$_uid';
@@ -160,19 +156,34 @@ class LibraryController extends StateNotifier<LibraryState> {
         ]);
 
         final tierMap = <String, int>{};
+        final rankingTierMap = <String, TierRank>{};
         for (final row in (results[2] as List<dynamic>)) {
           final m = row as Map<String, dynamic>;
           final gid = m['game_id']?.toString();
           if (gid != null) {
             tierMap[gid] = (m['rank_position'] as num?)?.toInt() ?? 0;
+            final parsedTier = TierRank.fromString(m['tier']?.toString());
+            if (parsedTier != null) rankingTierMap[gid] = parsedTier;
           }
         }
 
+        final parsedGames = (results[0] as List<dynamic>).map((e) {
+          var ug = UserGame.fromJson(e as Map<String, dynamic>);
+          final restoredTier = ug.tier ?? rankingTierMap[ug.gameId];
+          final restoredManual =
+              ug.isManualStatus || _manualStatusGameIds.contains(ug.gameId);
+          if (restoredTier != ug.tier || restoredManual != ug.isManualStatus) {
+            ug = ug.copyWith(
+              tier: restoredTier,
+              isManualStatus: restoredManual,
+            );
+          }
+          return ug;
+        }).toList();
+
         state = LibraryState(
           isLoading: false,
-          games: (results[0] as List<dynamic>)
-              .map((e) => UserGame.fromJson(e as Map<String, dynamic>))
-              .toList(),
+          games: parsedGames,
           reviews: (results[1] as List<dynamic>)
               .map((e) => GameReview.fromJson(e as Map<String, dynamic>))
               .toList(),
@@ -235,6 +246,13 @@ class LibraryController extends StateNotifier<LibraryState> {
       }
     }
 
+    final rawManualIds = cached['manual_status_game_ids'];
+    if (rawManualIds is List) {
+      _manualStatusGameIds
+        ..clear()
+        ..addAll(rawManualIds.map((e) => e.toString()));
+    }
+
     state = state.copyWith(
       games: decodeList('games', (m) {
         final g = m['game'] is Map<String, dynamic>
@@ -276,6 +294,7 @@ class LibraryController extends StateNotifier<LibraryState> {
           .toList(),
       'reviews': state.reviews.map((e) => e.toJson()).toList(),
       'tier_order': state.tierOrder,
+      'manual_status_game_ids': _manualStatusGameIds.toList(),
       'anticipated': state.anticipated.map((e) => e.toJson()).toList(),
       'want_to_play': state.wantToPlay
           .map((e) => {...e.toJson(), 'game': e.game.toJson()})
@@ -326,9 +345,28 @@ class LibraryController extends StateNotifier<LibraryState> {
     return Game.fromJson(inserted);
   }
 
+  Future<void> _upsertUserGameCloud(dynamic client, UserGame item) async {
+    final payload = item.toJson();
+    try {
+      await client
+          .from('user_games')
+          .upsert(payload, onConflict: 'user_id,game_id');
+    } catch (_) {
+      final fallback = Map<String, dynamic>.from(payload)
+        ..remove('is_manual_status');
+      if (fallback['status'] == GameStatus.none.value) {
+        fallback['status'] = GameStatus.backlog.value;
+      }
+      await client
+          .from('user_games')
+          .upsert(fallback, onConflict: 'user_id,game_id');
+    }
+  }
+
   Future<UserGame> addOrUpdateGame({
     required Game game,
-    GameStatus status = GameStatus.backlog,
+    GameStatus status = GameStatus.none,
+    bool isManualStatus = true,
     String platform = 'PS5',
     double? numericRating,
     bool clearRating = false,
@@ -342,6 +380,10 @@ class LibraryController extends StateNotifier<LibraryState> {
       (g) => g.gameId == syncedGame.id || g.game.title.toLowerCase() == syncedGame.title.toLowerCase(),
     );
 
+    if (isManualStatus) {
+      _manualStatusGameIds.add(syncedGame.id);
+    }
+
     final effectiveTier = clearTier
         ? null
         : (tier ??
@@ -352,6 +394,7 @@ class LibraryController extends StateNotifier<LibraryState> {
             game: syncedGame,
             gameId: syncedGame.id,
             status: status,
+            isManualStatus: isManualStatus,
             platform: platform,
             numericRating: numericRating,
             clearRating: clearRating,
@@ -367,6 +410,7 @@ class LibraryController extends StateNotifier<LibraryState> {
             gameId: syncedGame.id,
             game: syncedGame,
             status: status,
+            isManualStatus: isManualStatus,
             platform: platform,
             numericRating: numericRating,
             tier: effectiveTier,
@@ -387,12 +431,15 @@ class LibraryController extends StateNotifier<LibraryState> {
 
     final client = SupabaseService.instance.client;
     if (client != null && _auth.isAuthenticated) {
-      await client.from('user_games').upsert(
-            updatedItem.toJson(),
-            onConflict: 'user_id,game_id',
-          );
+      await _upsertUserGameCloud(client, updatedItem);
 
-      if (effectiveTier != null) {
+      if (clearTier) {
+        await client
+            .from('game_rankings')
+            .delete()
+            .eq('user_id', _uid)
+            .eq('game_id', syncedGame.id);
+      } else if (effectiveTier != null) {
         await client.from('game_rankings').upsert(
           {
             'user_id': _uid,
@@ -406,11 +453,11 @@ class LibraryController extends StateNotifier<LibraryState> {
 
       if (existingIdx < 0 && status == GameStatus.playing) {
         await _logActivity('started_game', syncedGame.id, 'Started playing ${syncedGame.title}');
-      } else if (status == GameStatus.completed &&
-          (existingIdx < 0 || state.games[existingIdx].status != GameStatus.completed)) {
+      } else if (updatedItem.isCompletedWithoutPlatinum &&
+          (existingIdx < 0 || !state.games[existingIdx].isCompletedWithoutPlatinum)) {
         await _logActivity('completed_game', syncedGame.id, 'Completed ${syncedGame.title}');
-      } else if (status == GameStatus.platinumed &&
-          (existingIdx < 0 || state.games[existingIdx].status != GameStatus.platinumed)) {
+      } else if (updatedItem.isPlatinum &&
+          (existingIdx < 0 || !state.games[existingIdx].isPlatinum)) {
         await _logActivity('earned_platinum', syncedGame.id, 'Earned Platinum in ${syncedGame.title}');
       } else if (numericRating != null &&
           (existingIdx < 0 || state.games[existingIdx].numericRating != numericRating)) {
@@ -452,15 +499,19 @@ class LibraryController extends StateNotifier<LibraryState> {
         .toList();
 
     final clampedPos = targetPosition.clamp(0, existingInTier.length);
+    final updatedEntry = userGame.copyWith(
+      tier: targetTier,
+      updatedAt: DateTime.now(),
+    );
     final reordered = [...existingInTier];
-    reordered.insert(clampedPos, userGame.copyWith(tier: targetTier));
+    reordered.insert(clampedPos, updatedEntry);
 
     for (var i = 0; i < reordered.length; i++) {
       nextOrder[reordered[i].gameId] = i;
     }
 
     final nextGames = state.games
-        .map((g) => g.gameId == userGame.gameId ? g.copyWith(tier: targetTier) : g)
+        .map((g) => g.gameId == userGame.gameId ? updatedEntry : g)
         .toList();
 
     state = state.copyWith(games: nextGames, tierOrder: nextOrder);
@@ -468,21 +519,55 @@ class LibraryController extends StateNotifier<LibraryState> {
 
     final client = SupabaseService.instance.client;
     if (client != null && _auth.isAuthenticated) {
-      await client
-          .from('user_games')
-          .update({'tier': targetTier.value})
-          .eq('user_id', _uid)
-          .eq('game_id', userGame.gameId);
+      try {
+        await _upsertUserGameCloud(client, updatedEntry);
 
-      for (var i = 0; i < reordered.length; i++) {
-        await client.from('game_rankings').upsert(
-          {
-            'user_id': _uid,
-            'game_id': reordered[i].gameId,
-            'tier': targetTier.value,
-            'rank_position': i,
-          },
-          onConflict: 'user_id,game_id',
+        for (var i = 0; i < reordered.length; i++) {
+          await client.from('game_rankings').upsert(
+            {
+              'user_id': _uid,
+              'game_id': reordered[i].gameId,
+              'tier': targetTier.value,
+              'rank_position': i,
+            },
+            onConflict: 'user_id,game_id',
+          );
+        }
+      } catch (e) {
+        state = state.copyWith(
+          errorMessage: 'Saved locally, cloud tier sync failed: $e',
+        );
+      }
+    }
+  }
+
+  Future<void> clearTier(UserGame userGame) async {
+    final nextOrder = Map<String, int>.from(state.tierOrder)
+      ..remove(userGame.gameId);
+    final updatedEntry = userGame.copyWith(
+      clearTier: true,
+      clearRating: true,
+      updatedAt: DateTime.now(),
+    );
+    final nextGames = state.games
+        .map((g) => g.gameId == userGame.gameId ? updatedEntry : g)
+        .toList();
+
+    state = state.copyWith(games: nextGames, tierOrder: nextOrder);
+    await _persistCache();
+
+    final client = SupabaseService.instance.client;
+    if (client != null && _auth.isAuthenticated) {
+      try {
+        await _upsertUserGameCloud(client, updatedEntry);
+        await client
+            .from('game_rankings')
+            .delete()
+            .eq('user_id', _uid)
+            .eq('game_id', userGame.gameId);
+      } catch (e) {
+        state = state.copyWith(
+          errorMessage: 'Removed locally, cloud sync failed: $e',
         );
       }
     }

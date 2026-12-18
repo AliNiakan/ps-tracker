@@ -51,10 +51,8 @@ class HomeScreen extends ConsumerWidget {
         return db.compareTo(da);
       });
 
-    final currentlyPlaying = recentlyPlayed
-        .where((g) =>
-            g.status == GameStatus.playing || g.status == GameStatus.replaying)
-        .toList();
+    final currentlyPlaying =
+        recentlyPlayed.where((g) => g.isCurrentlyPlaying).toList();
 
     final featuredGame = currentlyPlaying.isNotEmpty
         ? currentlyPlaying.first
@@ -446,18 +444,19 @@ class HomeScreen extends ConsumerWidget {
     }
 
     return recentGames.take(4).map((ug) {
-      final verb = switch (ug.status) {
-        GameStatus.platinumed => 'Platinumed',
+      final eff = ug.effectiveStatus;
+      final verb = switch (eff) {
+        GameStatus.platinumed => 'Platinum',
         GameStatus.completed => 'Completed',
         GameStatus.playing => 'Playing',
         GameStatus.replaying => 'Replaying',
-        _ => ug.status.label,
+        _ => eff.label,
       };
       return _HomeActivityItem(
         title: '$verb • ${ug.platform}',
         detail: '${ug.game.title} (${ug.trophyProgress}% trophies)',
         timestamp: DateFormatters.relativeTime(ug.lastPlayedAt ?? ug.updatedAt),
-        accent: ug.earnedPlatinum > 0
+        accent: ug.isPlatinum
             ? AppColors.platinum
             : AppColors.textSecondary,
       );
@@ -728,16 +727,19 @@ class _FeaturedGameSpotlight extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: AppColors.borderStrong),
-                    ),
+                    decoration: userGame.isPlatinum
+                        ? null
+                        : BoxDecoration(
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: AppColors.borderStrong),
+                          ),
                     child: GameCoverImage(
                       title: game.title,
                       coverUrl: game.coverUrl,
                       width: posterWidth,
                       height: posterHeight,
-                      borderRadius: 5,
+                      borderRadius: userGame.isPlatinum ? 6 : 5,
+                      isPlatinum: userGame.isPlatinum,
                     ),
                   ),
                   const SizedBox(width: AppSpacing.md),
@@ -786,7 +788,7 @@ class _FeaturedGameSpotlight extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '${userGame.platform} • ${userGame.status.label}'
+                          '${userGame.platform} • ${userGame.effectiveStatus.label}'
                           '${lastDate != null ? ' • ${DateFormatters.relativeTime(lastDate)}' : ''}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -879,14 +881,17 @@ class _PosterShelfItem extends StatelessWidget {
                 children: [
                   Positioned.fill(
                     child: Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: AppColors.border),
-                      ),
+                      decoration: userGame.isPlatinum
+                          ? null
+                          : BoxDecoration(
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(color: AppColors.border),
+                            ),
                       child: GameCoverImage(
                         title: userGame.game.title,
                         coverUrl: userGame.game.coverUrl,
-                        borderRadius: 5,
+                        borderRadius: userGame.isPlatinum ? 6 : 5,
+                        isPlatinum: userGame.isPlatinum,
                       ),
                     ),
                   ),
@@ -899,15 +904,18 @@ class _PosterShelfItem extends StatelessWidget {
                         compact: true,
                       ),
                     ),
-                  if (userGame.earnedPlatinum > 0)
+                  if (userGame.isPlatinum)
                     Positioned(
                       bottom: 6,
                       right: 6,
                       child: Container(
                         padding: const EdgeInsets.all(4),
                         decoration: BoxDecoration(
-                          color: AppColors.bgPrimary.withValues(alpha: 0.88),
+                          color: AppColors.bgPrimary.withValues(alpha: 0.92),
                           borderRadius: BorderRadius.circular(4),
+                          border: Border.all(
+                            color: AppColors.platinum.withValues(alpha: 0.65),
+                          ),
                         ),
                         child: const Icon(
                           Icons.emoji_events_rounded,

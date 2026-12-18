@@ -250,44 +250,93 @@ async function syncGamesForTarget(
     if (gameId) {
       const e = title.earnedTrophies;
       const d = title.definedTrophies;
-      const status = (e?.platinum ?? 0) > 0
-        ? "platinumed"
-        : (title.progress ?? 0) === 100
-        ? "completed"
-        : "playing";
+      const earnedPlat = e?.platinum ?? 0;
+      const earnedGold = e?.gold ?? 0;
+      const earnedSilver = e?.silver ?? 0;
+      const earnedBronze = e?.bronze ?? 0;
+      const totalEarned = earnedPlat + earnedGold + earnedSilver + earnedBronze;
+      const progress = title.progress ?? 0;
 
-      const { data: existing } = await dbClient
+      // Classify status strictly: Platinum > Completed (100% without Plat) > Playing (>0% / earned trophies) > No Status (0%)
+      const derivedStatus = earnedPlat > 0
+        ? "platinumed"
+        : progress === 100
+        ? "completed"
+        : (progress > 0 || totalEarned > 0)
+        ? "playing"
+        : "none";
+
+      let existing: {
+        id: string;
+        status: string | null;
+        is_manual_status?: boolean | null;
+        numeric_rating: number | null;
+        tier: string | null;
+        notes: string | null;
+      } | null = null;
+
+      const { data: existingWithManual, error: selectErr } = await dbClient
         .from("user_games")
-        .select("id, status, numeric_rating, tier, notes")
+        .select("id, status, is_manual_status, numeric_rating, tier, notes")
         .eq("user_id", appUserId)
         .eq("game_id", gameId)
         .maybeSingle();
 
-      const { error: ugErr } = await dbClient.from("user_games").upsert(
-        {
-          user_id: appUserId,
-          game_id: gameId,
-          status: existing?.status ?? status,
-          platform,
-          numeric_rating: existing?.numeric_rating ?? null,
-          tier: existing?.tier ?? null,
-          notes: existing?.notes ?? "",
-          playtime_minutes: playtimeMap.get(key) ?? null,
-          last_played_at: resolvedLastPlayed,
-          earned_platinum: e?.platinum ?? 0,
-          earned_gold: e?.gold ?? 0,
-          earned_silver: e?.silver ?? 0,
-          earned_bronze: e?.bronze ?? 0,
-          total_platinum: d?.platinum ?? 0,
-          total_gold: d?.gold ?? 0,
-          total_silver: d?.silver ?? 0,
-          total_bronze: d?.bronze ?? 0,
-          trophy_progress: title.progress ?? 0,
-          is_psn_verified: isVerified,
-          psn_np_comm_id: title.npCommunicationId,
-        },
-        { onConflict: "user_id,game_id" },
-      );
+      if (selectErr) {
+        // Fallback if migration 0006 has not been applied yet
+        const { data: existingBasic } = await dbClient
+          .from("user_games")
+          .select("id, status, numeric_rating, tier, notes")
+          .eq("user_id", appUserId)
+          .eq("game_id", gameId)
+          .maybeSingle();
+        existing = existingBasic;
+      } else {
+        existing = existingWithManual;
+      }
+
+      const isManual = existing?.is_manual_status === true;
+      // Preserve explicit manual user status (unless PSN confirms Platinum earned),
+      // and do not let legacy auto-synced 0% 'playing' rows stay 'playing'.
+      let nextStatus = isManual && existing?.status ? existing.status : derivedStatus;
+      if (earnedPlat > 0) {
+        nextStatus = "platinumed";
+      }
+
+      const basePayload = {
+        user_id: appUserId,
+        game_id: gameId,
+        status: nextStatus,
+        platform,
+        numeric_rating: existing?.numeric_rating ?? null,
+        tier: existing?.tier ?? null,
+        notes: existing?.notes ?? "",
+        playtime_minutes: playtimeMap.get(key) ?? null,
+        last_played_at: resolvedLastPlayed,
+        earned_platinum: earnedPlat,
+        earned_gold: earnedGold,
+        earned_silver: earnedSilver,
+        earned_bronze: earnedBronze,
+        total_platinum: d?.platinum ?? 0,
+        total_gold: d?.gold ?? 0,
+        total_silver: d?.silver ?? 0,
+        total_bronze: d?.bronze ?? 0,
+        trophy_progress: progress,
+        is_psn_verified: isVerified,
+        psn_np_comm_id: title.npCommunicationId,
+      };
+
+      let { error: ugErr } = await dbClient
+        .from("user_games")
+        .upsert(basePayload, { onConflict: "user_id,game_id" });
+
+      if (ugErr && nextStatus === "none") {
+        // Pre-0006 schema fallback: never classify 0% titles as 'playing'
+        const retry = await dbClient
+          .from("user_games")
+          .upsert({ ...basePayload, status: "backlog" }, { onConflict: "user_id,game_id" });
+        ugErr = retry.error;
+      }
       if (ugErr) {
         warnings.push(`Failed saving ${titleName}: ${ugErr.message}`);
       } else {

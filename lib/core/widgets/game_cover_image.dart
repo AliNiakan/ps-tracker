@@ -15,6 +15,7 @@ class GameCoverImage extends StatelessWidget {
     this.aspectRatio = 3 / 4,
     this.borderRadius = AppSpacing.radiusSm,
     this.fit = BoxFit.cover,
+    this.isPlatinum = false,
   });
 
   final String title;
@@ -24,6 +25,7 @@ class GameCoverImage extends StatelessWidget {
   final double aspectRatio;
   final double borderRadius;
   final BoxFit fit;
+  final bool isPlatinum;
 
   static String? resolveImageUrl(String? raw) {
     if (raw == null || raw.trim().isEmpty) return null;
@@ -46,8 +48,10 @@ class GameCoverImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final resolvedUrl = resolveImageUrl(coverUrl);
-    final child = ClipRRect(
-      borderRadius: BorderRadius.circular(borderRadius),
+    final innerRadius =
+        isPlatinum ? (borderRadius - 2.2).clamp(2.0, borderRadius) : borderRadius;
+    final clippedCover = ClipRRect(
+      borderRadius: BorderRadius.circular(innerRadius),
       child: resolvedUrl != null
           ? CachedNetworkImage(
               imageUrl: resolvedUrl,
@@ -59,6 +63,36 @@ class GameCoverImage extends StatelessWidget {
             )
           : _FallbackCover(title: title),
     );
+
+    final Widget child = isPlatinum
+        ? Container(
+            padding: const EdgeInsets.all(1.8),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(borderRadius),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  AppColors.platinumHighlight,
+                  Color(0xFF94ADC9),
+                  AppColors.psBlueBright,
+                  AppColors.platinumHighlight,
+                ],
+                stops: [0.0, 0.36, 0.72, 1.0],
+              ),
+            ),
+            child: Container(
+              padding: const EdgeInsets.all(1.0),
+              decoration: BoxDecoration(
+                color: AppColors.bgPrimary,
+                borderRadius: BorderRadius.circular(
+                  (borderRadius - 1.2).clamp(2.0, borderRadius),
+                ),
+              ),
+              child: clippedCover,
+            ),
+          )
+        : clippedCover;
 
     if (width != null || height != null) {
       return SizedBox(width: width, height: height, child: child);

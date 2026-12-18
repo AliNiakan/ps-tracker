@@ -47,7 +47,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   List<UserGame> _applyFilters(List<UserGame> items) {
     final q = _searchCtrl.text.trim().toLowerCase();
     final filtered = items.where((ug) {
-      if (_statusFilter != null && ug.status != _statusFilter) return false;
+      if (_statusFilter != null && ug.effectiveStatus != _statusFilter) {
+        return false;
+      }
       if (_platformFilter != null && ug.platform != _platformFilter) return false;
       if (q.isNotEmpty && !ug.game.title.toLowerCase().contains(q)) return false;
       return true;
@@ -77,7 +79,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     final coverCtrl = TextEditingController();
     final notesCtrl = TextEditingController();
     var platform = 'PS5';
-    var status = GameStatus.playing;
+    var status = GameStatus.wantToPlay;
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -407,8 +409,10 @@ class _LibraryGameCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final effStatus = ug.effectiveStatus;
     return PsCard(
       padding: const EdgeInsets.all(10),
+      isPlatinum: ug.isPlatinum,
       onTap: () => context.push('/game/${ug.gameId}', extra: ug),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -421,6 +425,7 @@ class _LibraryGameCard extends StatelessWidget {
                     title: ug.game.title,
                     coverUrl: ug.game.coverUrl,
                     width: double.infinity,
+                    isPlatinum: ug.isPlatinum,
                   ),
                 ),
                 Positioned(
@@ -430,6 +435,7 @@ class _LibraryGameCard extends StatelessWidget {
                     label: ug.platform,
                     color: AppColors.textPrimary,
                     compact: true,
+                    overlay: true,
                   ),
                 ),
                 if (ug.effectiveTier != null)
@@ -453,8 +459,8 @@ class _LibraryGameCard extends StatelessWidget {
             children: [
               Expanded(
                 child: PsBadge(
-                  label: ug.status.label,
-                  color: statusColor(ug.status),
+                  label: effStatus.label,
+                  color: statusColor(effStatus),
                   compact: true,
                 ),
               ),

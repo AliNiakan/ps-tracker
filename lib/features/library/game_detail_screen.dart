@@ -234,6 +234,7 @@ class _GameDetailScreenState extends ConsumerState<GameDetailScreen> {
               children: [
                 // Header card
                 PsCard(
+                  isPlatinum: userGame?.isPlatinum ?? false,
                   child: LayoutBuilder(
                     builder: (context, constraints) {
                       final wide = constraints.maxWidth >= 600;
@@ -242,6 +243,7 @@ class _GameDetailScreenState extends ConsumerState<GameDetailScreen> {
                         coverUrl: game.coverUrl,
                         width: wide ? 155 : 112,
                         height: wide ? 210 : 152,
+                        isPlatinum: userGame?.isPlatinum ?? false,
                       );
                       final details = Expanded(
                         child: Column(
@@ -341,7 +343,7 @@ class _GameDetailScreenState extends ConsumerState<GameDetailScreen> {
                                   .read(libraryProvider.notifier)
                                   .addOrUpdateGame(
                                     game: game,
-                                    status: GameStatus.playing,
+                                    status: GameStatus.none,
                                     platform: game.platforms.isEmpty
                                         ? 'PS5'
                                         : game.platforms.first,
@@ -356,7 +358,7 @@ class _GameDetailScreenState extends ConsumerState<GameDetailScreen> {
                         children: [
                           Expanded(
                             child: DropdownButtonFormField<GameStatus>(
-                              value: userGame?.status ?? GameStatus.backlog,
+                              value: userGame?.effectiveStatus ?? GameStatus.none,
                               decoration:
                                   const InputDecoration(labelText: 'Status'),
                               items: GameStatus.values
@@ -370,6 +372,7 @@ class _GameDetailScreenState extends ConsumerState<GameDetailScreen> {
                                     .addOrUpdateGame(
                                       game: game,
                                       status: s,
+                                      isManualStatus: true,
                                       platform: userGame?.platform ??
                                           (game.platforms.isEmpty
                                               ? 'PS5'
@@ -401,8 +404,8 @@ class _GameDetailScreenState extends ConsumerState<GameDetailScreen> {
                                     .read(libraryProvider.notifier)
                                     .addOrUpdateGame(
                                       game: game,
-                                      status:
-                                          userGame?.status ?? GameStatus.backlog,
+                                      status: userGame?.effectiveStatus ??
+                                          GameStatus.none,
                                       platform: p,
                                       numericRating: userGame?.numericRating,
                                       tier: userGame?.effectiveTier,
@@ -422,7 +425,9 @@ class _GameDetailScreenState extends ConsumerState<GameDetailScreen> {
                               .read(libraryProvider.notifier)
                               .addOrUpdateGame(
                                 game: game,
-                                status: userGame?.status ?? GameStatus.playing,
+                                status:
+                                    userGame?.effectiveStatus ?? GameStatus.none,
+                                isManualStatus: userGame?.isManualStatus ?? true,
                                 platform: userGame?.platform ??
                                     (game.platforms.isEmpty
                                         ? 'PS5'
@@ -437,7 +442,9 @@ class _GameDetailScreenState extends ConsumerState<GameDetailScreen> {
                               .read(libraryProvider.notifier)
                               .addOrUpdateGame(
                                 game: game,
-                                status: userGame?.status ?? GameStatus.backlog,
+                                status:
+                                    userGame?.effectiveStatus ?? GameStatus.none,
+                                isManualStatus: userGame?.isManualStatus ?? true,
                                 platform: userGame?.platform ??
                                     (game.platforms.isEmpty
                                         ? 'PS5'
@@ -468,8 +475,10 @@ class _GameDetailScreenState extends ConsumerState<GameDetailScreen> {
                                   .read(libraryProvider.notifier)
                                   .addOrUpdateGame(
                                     game: game,
-                                    status:
-                                        userGame?.status ?? GameStatus.backlog,
+                                    status: userGame?.effectiveStatus ??
+                                        GameStatus.none,
+                                    isManualStatus:
+                                        userGame?.isManualStatus ?? true,
                                     platform: userGame?.platform ??
                                         (game.platforms.isEmpty
                                             ? 'PS5'
@@ -597,8 +606,7 @@ class _GameDetailScreenState extends ConsumerState<GameDetailScreen> {
                             ),
                           ],
                         ),
-                        if (userGame.status == GameStatus.platinumed ||
-                            userGame.earnedPlatinum > 0) ...[
+                        if (userGame.isPlatinum) ...[
                           const SizedBox(height: 12),
                           OutlinedButton.icon(
                             onPressed: () => ref

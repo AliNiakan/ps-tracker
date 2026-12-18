@@ -10,24 +10,30 @@ class PsBadge extends StatelessWidget {
     this.color = AppColors.psBlue,
     this.icon,
     this.compact = false,
+    this.overlay = false,
   });
 
   final String label;
   final Color color;
   final IconData? icon;
   final bool compact;
+  final bool overlay;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: compact ? 6 : 8,
-        vertical: compact ? 2 : 4,
+        vertical: compact ? 3 : 4,
       ),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
+        color: overlay
+            ? const Color(0xF0101319)
+            : color.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
+        border: Border.all(
+          color: color.withValues(alpha: overlay ? 0.55 : 0.35),
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -90,17 +96,27 @@ class TierBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isGoat = tier == TierRank.goat;
+    final bgColor =
+        isGoat ? const Color(0xF519150B) : const Color(0xF2101319);
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: compact ? 7 : 10,
         vertical: compact ? 3 : 4,
       ),
       decoration: BoxDecoration(
-        color: _color.withValues(alpha: isGoat ? 0.22 : 0.16),
+        color: bgColor,
         borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
         border: Border.all(
-          color: _color.withValues(alpha: isGoat ? 0.75 : 0.5),
+          color: _color.withValues(alpha: isGoat ? 0.92 : 0.78),
+          width: 1.2,
         ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x66000000),
+            blurRadius: 4,
+            offset: Offset(0, 1),
+          ),
+        ],
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -119,6 +135,8 @@ class TierBadge extends StatelessWidget {
               fontSize: compact ? 11 : 12,
               fontWeight: FontWeight.w800,
               color: _color,
+              height: 1.15,
+              letterSpacing: 0.2,
             ),
           ),
         ],
@@ -128,6 +146,7 @@ class TierBadge extends StatelessWidget {
 }
 
 Color statusColor(GameStatus status) => switch (status) {
+      GameStatus.none => AppColors.textMuted,
       GameStatus.playing => AppColors.psBlueBright,
       GameStatus.completed => AppColors.success,
       GameStatus.platinumed => AppColors.platinum,

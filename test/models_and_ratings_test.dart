@@ -2,9 +2,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ps_tracker/core/utils/validators.dart';
 import 'package:ps_tracker/models/game.dart';
 import 'package:ps_tracker/models/lists.dart';
+import 'package:ps_tracker/models/profile.dart';
 import 'package:ps_tracker/models/review.dart';
 import 'package:ps_tracker/models/user_game.dart';
 import 'package:ps_tracker/providers/library_provider.dart';
+import 'package:ps_tracker/providers/social_provider.dart';
 
 void main() {
   group('Models & Serialization', () {
@@ -125,12 +127,143 @@ void main() {
         tierOrder: {'2': 0, '1': 1},
       );
 
-      expect(state.completedCount, 2);
+      expect(state.completedCount, 1);
       expect(state.platinumGameCount, 1);
       expect(state.averageRating, closeTo(9.5, 0.001));
 
       final sTier = state.gamesForTier(TierRank.s);
       expect(sTier.map((e) => e.gameId).toList(), ['2', '1']);
+    });
+
+    test('Platinum vs Completed remains strictly separated via trophy truth', () {
+      const game = Game(id: 'g-plat', title: 'Returnal');
+      const platSyncedAsCompleted = UserGame(
+        id: 'ug-p',
+        userId: 'u1',
+        gameId: 'g-plat',
+        game: game,
+        status: GameStatus.completed,
+        earnedPlatinum: 1,
+        trophyProgress: 100,
+        isPsnVerified: true,
+      );
+      expect(platSyncedAsCompleted.isPlatinum, isTrue);
+      expect(platSyncedAsCompleted.effectiveStatus, GameStatus.platinumed);
+      expect(platSyncedAsCompleted.effectiveStatus.label, 'Platinum');
+      expect(platSyncedAsCompleted.isCompletedWithoutPlatinum, isFalse);
+
+      const hundredPercentNoPlat = UserGame(
+        id: 'ug-c',
+        userId: 'u1',
+        gameId: 'g-comp',
+        game: Game(id: 'g-comp', title: 'Inside'),
+        status: GameStatus.completed,
+        earnedPlatinum: 0,
+        trophyProgress: 100,
+        isPsnVerified: true,
+      );
+      expect(hundredPercentNoPlat.isPlatinum, isFalse);
+      expect(hundredPercentNoPlat.effectiveStatus, GameStatus.completed);
+      expect(hundredPercentNoPlat.isCompletedWithoutPlatinum, isTrue);
+    });
+
+    test('0% progress PSN titles never appear as Playing unless manually set', () {
+      const game = Game(id: 'g0', title: 'Launched Once');
+      const zeroAutoSynced = UserGame(
+        id: 'ug0',
+        userId: 'u1',
+        gameId: 'g0',
+        game: game,
+        status: GameStatus.playing,
+        isManualStatus: false,
+        isPsnVerified: true,
+        trophyProgress: 0,
+      );
+      expect(zeroAutoSynced.effectiveStatus, GameStatus.none);
+      expect(zeroAutoSynced.effectiveStatus.label, 'No Status');
+      expect(zeroAutoSynced.isCurrentlyPlaying, isFalse);
+
+      const zeroManualOverride = UserGame(
+        id: 'ug0m',
+        userId: 'u1',
+        gameId: 'g0',
+        game: game,
+        status: GameStatus.playing,
+        isManualStatus: true,
+        isPsnVerified: true,
+        trophyProgress: 0,
+      );
+      expect(zeroManualOverride.effectiveStatus, GameStatus.playing);
+      expect(zeroManualOverride.isCurrentlyPlaying, isTrue);
+
+      const startedWithTrophies = UserGame(
+        id: 'ug1',
+        userId: 'u1',
+        gameId: 'g0',
+        game: game,
+        status: GameStatus.playing,
+        isPsnVerified: true,
+        earnedBronze: 2,
+        trophyProgress: 10,
+      );
+      expect(startedWithTrophies.effectiveStatus, GameStatus.playing);
+      expect(startedWithTrophies.isCurrentlyPlaying, isTrue);
+    });
+
+    test('FriendProfileBundle categorizes Platinum, Completed, and Playing accurately', () {
+      final bundle = FriendProfileBundle(
+        profile: const UserProfile(
+          id: 'f1',
+          username: 'friend_one',
+          displayName: 'Friend One',
+        ),
+        games: const [
+          UserGame(
+            id: '1',
+            userId: 'f1',
+            gameId: 'g1',
+            game: Game(id: 'g1', title: 'Elden Ring'),
+            status: GameStatus.completed,
+            earnedPlatinum: 1,
+            trophyProgress: 100,
+            isPsnVerified: true,
+            tier: TierRank.goat,
+          ),
+          UserGame(
+            id: '2',
+            userId: 'f1',
+            gameId: 'g2',
+            game: Game(id: 'g2', title: 'Hollow Knight'),
+            status: GameStatus.playing,
+            isPsnVerified: true,
+            trophyProgress: 0,
+          ),
+          UserGame(
+            id: '3',
+            userId: 'f1',
+            gameId: 'g3',
+            game: Game(id: 'g3', title: 'Alan Wake 2'),
+            status: GameStatus.playing,
+            isPsnVerified: true,
+            earnedSilver: 2,
+            trophyProgress: 35,
+          ),
+          UserGame(
+            id: '4',
+            userId: 'f1',
+            gameId: 'g4',
+            game: Game(id: 'g4', title: 'Journey'),
+            status: GameStatus.completed,
+            trophyProgress: 100,
+            isPsnVerified: true,
+          ),
+        ],
+      );
+
+      expect(bundle.platinumGames.map((g) => g.game.title), ['Elden Ring']);
+      expect(bundle.completedGames.map((g) => g.game.title), ['Journey']);
+      expect(bundle.currentlyPlayingGames.map((g) => g.game.title), ['Alan Wake 2']);
+      expect(bundle.gamesForTier(TierRank.goat).map((g) => g.game.title), ['Elden Ring']);
     });
 
     test('TierRank.fromRating auto-maps scores 1-10 into D..GOAT', () {

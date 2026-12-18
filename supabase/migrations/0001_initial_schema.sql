@@ -112,9 +112,10 @@ CREATE TABLE IF NOT EXISTS public.user_games (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
     game_id UUID NOT NULL REFERENCES public.games(id) ON DELETE CASCADE,
-    status TEXT NOT NULL DEFAULT 'backlog' CHECK (
-        status IN ('playing', 'completed', 'platinumed', 'dropped', 'on_hold', 'backlog', 'want_to_play', 'replaying')
+    status TEXT NOT NULL DEFAULT 'none' CHECK (
+        status IN ('none', 'playing', 'completed', 'platinumed', 'dropped', 'on_hold', 'backlog', 'want_to_play', 'replaying')
     ),
+    is_manual_status BOOLEAN NOT NULL DEFAULT false,
     platform TEXT NOT NULL DEFAULT 'PS5',
     numeric_rating NUMERIC(3, 1) CHECK (numeric_rating IS NULL OR (numeric_rating >= 1.0 AND numeric_rating <= 10.0 AND mod(numeric_rating * 2, 1) = 0)),
     tier TEXT CHECK (tier IS NULL OR tier IN ('GOAT', 'S', 'A', 'B', 'C', 'D')),

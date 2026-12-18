@@ -23,8 +23,7 @@ class TrophyRoomScreen extends ConsumerWidget {
     final psn = profileState.psnAccount;
 
     final platinumGames = libraryState.games
-        .where((g) =>
-            g.status == GameStatus.platinumed || g.earnedPlatinum > 0)
+        .where((g) => g.isPlatinum)
         .toList();
     final nearCompletion = libraryState.games
         .where((g) => g.isNearCompletion)
@@ -233,6 +232,7 @@ class TrophyRoomScreen extends ConsumerWidget {
                       final ug = platinumGames[index];
                       return PsCard(
                         padding: const EdgeInsets.all(8),
+                        isPlatinum: true,
                         onTap: () =>
                             context.push('/game/${ug.gameId}', extra: ug),
                         child: Column(
@@ -243,6 +243,7 @@ class TrophyRoomScreen extends ConsumerWidget {
                                 title: ug.game.title,
                                 coverUrl: ug.game.coverUrl,
                                 width: double.infinity,
+                                isPlatinum: true,
                               ),
                             ),
                             const SizedBox(height: 8),

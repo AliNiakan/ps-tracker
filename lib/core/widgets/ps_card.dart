@@ -10,6 +10,7 @@ class PsCard extends StatelessWidget {
     this.onTap,
     this.borderColor,
     this.backgroundColor,
+    this.isPlatinum = false,
   });
 
   final Widget child;
@@ -17,12 +18,20 @@ class PsCard extends StatelessWidget {
   final VoidCallback? onTap;
   final Color? borderColor;
   final Color? backgroundColor;
+  final bool isPlatinum;
 
   @override
   Widget build(BuildContext context) {
+    final resolvedBorder = borderColor ??
+        (isPlatinum
+            ? AppColors.platinum.withValues(alpha: 0.62)
+            : AppColors.border);
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-      side: BorderSide(color: borderColor ?? AppColors.border),
+      side: BorderSide(
+        color: resolvedBorder,
+        width: isPlatinum && borderColor == null ? 1.35 : 1.0,
+      ),
     );
 
     return Material(

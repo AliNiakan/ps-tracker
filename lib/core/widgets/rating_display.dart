@@ -93,14 +93,22 @@ class RatingBadge extends StatelessWidget {
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: compact ? 7 : 10,
-        vertical: compact ? 3 : 5,
+        vertical: compact ? 3 : 4,
       ),
       decoration: BoxDecoration(
-        color: style.color.withValues(alpha: isGoat ? 0.22 : 0.16),
+        color: isGoat ? const Color(0xF519150B) : const Color(0xF2101319),
         borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
         border: Border.all(
-          color: style.color.withValues(alpha: isGoat ? 0.75 : 0.45),
+          color: style.color.withValues(alpha: isGoat ? 0.92 : 0.75),
+          width: 1.2,
         ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x66000000),
+            blurRadius: 4,
+            offset: Offset(0, 1),
+          ),
+        ],
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -117,6 +125,7 @@ class RatingBadge extends StatelessWidget {
               fontSize: compact ? 11 : 12.5,
               fontWeight: FontWeight.w800,
               color: style.color,
+              height: 1.15,
             ),
           ),
         ],

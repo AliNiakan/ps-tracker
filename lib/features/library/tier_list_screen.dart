@@ -21,6 +21,17 @@ class TierListScreen extends ConsumerStatefulWidget {
 class _TierListScreenState extends ConsumerState<TierListScreen> {
   int _tabIndex = 0;
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final state = ref.read(libraryProvider);
+      if (!state.isLoading && state.games.isEmpty) {
+        ref.read(libraryProvider.notifier).load();
+      }
+    });
+  }
+
   Color _tierColor(TierRank tier) => switch (tier) {
         TierRank.goat => AppColors.tierGoat,
         TierRank.s => AppColors.tierS,
@@ -35,6 +46,8 @@ class _TierListScreenState extends ConsumerState<TierListScreen> {
     final library = ref.watch(libraryProvider);
     final unranked =
         library.games.where((g) => g.effectiveTier == null).toList();
+    final rankedCount = TierRank.values
+        .fold<int>(0, (acc, t) => acc + library.gamesForTier(t).length);
     final ratedSorted = library.games
         .where((g) => g.numericRating != null)
         .toList()
@@ -44,6 +57,13 @@ class _TierListScreenState extends ConsumerState<TierListScreen> {
       appBar: AppBar(
         title: const Text('Tier Table & Rankings'),
         actions: [
+          IconButton(
+            tooltip: 'Refresh rankings',
+            onPressed: library.isLoading
+                ? null
+                : () => ref.read(libraryProvider.notifier).load(),
+            icon: const Icon(Icons.refresh_rounded),
+          ),
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: SegmentedButton<int>(
@@ -57,69 +77,159 @@ class _TierListScreenState extends ConsumerState<TierListScreen> {
           ),
         ],
       ),
-      body: library.games.isEmpty
-          ? Padding(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: PsEmptyState(
-                icon: Icons.view_list_rounded,
-                title: 'No games to rank yet',
-                message:
-                    'Add games to your library and rate them 1–10 to populate GOAT through D automatically, or drag games into any tier.',
-                actionLabel: 'Go to Library',
-                onAction: () => context.go('/library'),
-              ),
-            )
-          : _tabIndex == 0
-              ? SingleChildScrollView(
+      body: library.isLoading && library.games.isEmpty
+          ? const Center(child: CircularProgressIndicator())
+          : library.games.isEmpty
+              ? Padding(
                   padding: const EdgeInsets.all(AppSpacing.md),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        maxWidth: AppSpacing.maxContentWidth,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const PsCard(
-                            child: Text(
-                              'Games auto-tier when rated (10 = GOAT • 9–9.5 = S • 7.5–8.5 = A • 5.5–7 = B • 3.5–5 = C • 1–3 = D). Drag any game between rows to customize.',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.md),
-                          for (final tier in TierRank.values) ...[
-                            _TierRow(
-                              tier: tier,
-                              color: _tierColor(tier),
-                              games: library.gamesForTier(tier),
-                              onAcceptGame: (ug) => ref
-                                  .read(libraryProvider.notifier)
-                                  .assignTier(userGame: ug, targetTier: tier),
-                            ),
-                            const SizedBox(height: AppSpacing.sm),
-                          ],
-                          const SizedBox(height: AppSpacing.lg),
-                          Text(
-                            'Unranked Library Games (${unranked.length})',
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          Wrap(
-                            spacing: 10,
-                            runSpacing: 10,
-                            children: unranked
-                                .map((ug) => _DraggableGameChip(ug: ug))
-                                .toList(),
-                          ),
-                        ],
-                      ),
-                    ),
+                  child: PsEmptyState(
+                    icon: Icons.view_list_rounded,
+                    title: 'No games in your library yet',
+                    message:
+                        'Add games to your library or sync your PSN account, then rate or drag games into GOAT through D.',
+                    actionLabel: 'Go to Library',
+                    onAction: () => context.go('/library'),
                   ),
                 )
-              : ratedSorted.isEmpty
+              : _tabIndex == 0
+                  ? RefreshIndicator(
+                      onRefresh: () =>
+                          ref.read(libraryProvider.notifier).load(),
+                      child: SingleChildScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.all(AppSpacing.md),
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              maxWidth: AppSpacing.maxContentWidth,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (rankedCount == 0) ...[
+                                  PsEmptyState(
+                                    icon: Icons.emoji_events_outlined,
+                                    title: 'No ranked games yet',
+                                    message:
+                                        'Drag any game from Unranked Library Games below into a tier, tap Quick Rank, or rate a game 1–10.',
+                                  ),
+                                  const SizedBox(height: AppSpacing.md),
+                                ] else ...[
+                                  PsCard(
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            '$rankedCount ranked • ${unranked.length} unranked. Drag games between rows (10 = GOAT • 9–9.5 = S • 7.5–8.5 = A • 5.5–7 = B • 3.5–5 = C • 1–3 = D).',
+                                            style: const TextStyle(
+                                              fontSize: 12.5,
+                                              color: AppColors.textSecondary,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(height: AppSpacing.md),
+                                ],
+                                for (final tier in TierRank.values) ...[
+                                  _TierRow(
+                                    tier: tier,
+                                    color: _tierColor(tier),
+                                    games: library.gamesForTier(tier),
+                                    onAcceptGame: (ug) => ref
+                                        .read(libraryProvider.notifier)
+                                        .assignTier(
+                                          userGame: ug,
+                                          targetTier: tier,
+                                        ),
+                                    onAssignTier: (ug, target) => ref
+                                        .read(libraryProvider.notifier)
+                                        .assignTier(
+                                          userGame: ug,
+                                          targetTier: target,
+                                        ),
+                                    onClearTier: (ug) => ref
+                                        .read(libraryProvider.notifier)
+                                        .clearTier(ug),
+                                  ),
+                                  const SizedBox(height: AppSpacing.sm),
+                                ],
+                                const SizedBox(height: AppSpacing.lg),
+                                DragTarget<UserGame>(
+                                  onAcceptWithDetails: (details) => ref
+                                      .read(libraryProvider.notifier)
+                                      .clearTier(details.data),
+                                  builder: (context, candidateData, _) {
+                                    final hovering = candidateData.isNotEmpty;
+                                    return Container(
+                                      width: double.infinity,
+                                      padding: const EdgeInsets.all(12),
+                                      decoration: BoxDecoration(
+                                        color: hovering
+                                            ? AppColors.bgElevated
+                                            : AppColors.bgSecondary,
+                                        borderRadius: BorderRadius.circular(
+                                            AppSpacing.radiusMd),
+                                        border: Border.all(
+                                          color: hovering
+                                              ? AppColors.psBlueBright
+                                              : AppColors.border,
+                                        ),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Unranked Library Games (${unranked.length})',
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .titleLarge,
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            unranked.isEmpty
+                                                ? 'All games in your library are ranked. Drag a game here to unrank it.'
+                                                : 'Drag a game into any tier above, or tap its menu to assign a tier.',
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodySmall,
+                                          ),
+                                          if (unranked.isNotEmpty) ...[
+                                            const SizedBox(height: AppSpacing.sm),
+                                            Wrap(
+                                              spacing: 10,
+                                              runSpacing: 10,
+                                              children: unranked
+                                                  .map((ug) =>
+                                                      _DraggableGameChip(
+                                                        ug: ug,
+                                                        onAssignTier: (target) =>
+                                                            ref
+                                                                .read(libraryProvider
+                                                                    .notifier)
+                                                                .assignTier(
+                                                                  userGame: ug,
+                                                                  targetTier:
+                                                                      target,
+                                                                ),
+                                                      ))
+                                                  .toList(),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    )
+                  : ratedSorted.isEmpty
                   ? Padding(
                       padding: const EdgeInsets.all(AppSpacing.md),
                       child: PsEmptyState(
@@ -162,6 +272,7 @@ class _TierListScreenState extends ConsumerState<TierListScreen> {
                                     coverUrl: ug.game.coverUrl,
                                     width: 42,
                                     height: 56,
+                                    isPlatinum: ug.isPlatinum,
                                   ),
                                   const SizedBox(width: 12),
                                   Expanded(
@@ -176,7 +287,7 @@ class _TierListScreenState extends ConsumerState<TierListScreen> {
                                               .titleMedium,
                                         ),
                                         Text(
-                                          '${ug.platform} • ${ug.status.label}',
+                                          '${ug.platform} • ${ug.effectiveStatus.label}',
                                           style: Theme.of(context)
                                               .textTheme
                                               .bodySmall,
@@ -212,12 +323,16 @@ class _TierRow extends StatelessWidget {
     required this.color,
     required this.games,
     required this.onAcceptGame,
+    required this.onAssignTier,
+    required this.onClearTier,
   });
 
   final TierRank tier;
   final Color color;
   final List<UserGame> games;
   final ValueChanged<UserGame> onAcceptGame;
+  final void Function(UserGame ug, TierRank tier) onAssignTier;
+  final ValueChanged<UserGame> onClearTier;
 
   @override
   Widget build(BuildContext context) {
@@ -240,68 +355,76 @@ class _TierRow extends StatelessWidget {
               width: highlighted ? 1.6 : 1,
             ),
           ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(
-                width: 84,
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: isGoat ? 0.24 : 0.16),
-                  borderRadius: const BorderRadius.horizontal(
-                    left: Radius.circular(AppSpacing.radiusMd),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  width: 84,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: isGoat ? 0.24 : 0.16),
+                    borderRadius: const BorderRadius.horizontal(
+                      left: Radius.circular(AppSpacing.radiusMd),
+                    ),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (isGoat)
+                        Icon(Icons.workspace_premium_rounded,
+                            size: 18, color: color),
+                      Text(
+                        tier.value,
+                        style: TextStyle(
+                          fontSize: isGoat ? 17 : 22,
+                          fontWeight: FontWeight.w800,
+                          color: color,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        tier.scoreRange,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: color.withValues(alpha: 0.85),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    if (isGoat)
-                      Icon(Icons.workspace_premium_rounded,
-                          size: 18, color: color),
-                    Text(
-                      tier.value,
-                      style: TextStyle(
-                        fontSize: isGoat ? 17 : 22,
-                        fontWeight: FontWeight.w800,
-                        color: color,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      tier.scoreRange,
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                        color: color.withValues(alpha: 0.85),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.all(10),
-                  child: games.isEmpty
-                      ? const Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            'Drop games here or rate to auto-rank',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: AppColors.textMuted,
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: games.isEmpty
+                        ? const Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              'Drop games here or rate to auto-rank',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: AppColors.textMuted,
+                              ),
                             ),
+                          )
+                        : Wrap(
+                            spacing: 10,
+                            runSpacing: 10,
+                            children: games
+                                .map((ug) => _DraggableGameChip(
+                                      ug: ug,
+                                      onAssignTier: (target) =>
+                                          onAssignTier(ug, target),
+                                      onClearTier: () => onClearTier(ug),
+                                    ))
+                                .toList(),
                           ),
-                        )
-                      : Wrap(
-                          spacing: 10,
-                          runSpacing: 10,
-                          children: games
-                              .map((ug) => _DraggableGameChip(ug: ug))
-                              .toList(),
-                        ),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },
@@ -310,18 +433,29 @@ class _TierRow extends StatelessWidget {
 }
 
 class _DraggableGameChip extends StatelessWidget {
-  const _DraggableGameChip({required this.ug});
+  const _DraggableGameChip({
+    required this.ug,
+    this.onAssignTier,
+    this.onClearTier,
+  });
+
   final UserGame ug;
+  final ValueChanged<TierRank>? onAssignTier;
+  final VoidCallback? onClearTier;
 
   @override
   Widget build(BuildContext context) {
     final card = Container(
-      width: 162,
+      width: 176,
       padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
         color: AppColors.bgElevated,
         borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-        border: Border.all(color: AppColors.borderStrong),
+        border: Border.all(
+          color: ug.isPlatinum
+              ? AppColors.platinum.withValues(alpha: 0.65)
+              : AppColors.borderStrong,
+        ),
       ),
       child: Row(
         children: [
@@ -330,6 +464,7 @@ class _DraggableGameChip extends StatelessWidget {
             coverUrl: ug.game.coverUrl,
             width: 34,
             height: 46,
+            isPlatinum: ug.isPlatinum,
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -354,6 +489,37 @@ class _DraggableGameChip extends StatelessWidget {
               ],
             ),
           ),
+          if (onAssignTier != null || onClearTier != null)
+            PopupMenuButton<String>(
+              tooltip: 'Move tier',
+              padding: EdgeInsets.zero,
+              iconSize: 16,
+              icon: const Icon(
+                Icons.more_vert_rounded,
+                size: 16,
+                color: AppColors.textMuted,
+              ),
+              onSelected: (value) {
+                if (value == 'unrank') {
+                  onClearTier?.call();
+                  return;
+                }
+                final parsed = TierRank.fromString(value);
+                if (parsed != null) onAssignTier?.call(parsed);
+              },
+              itemBuilder: (_) => [
+                for (final t in TierRank.values)
+                  PopupMenuItem<String>(
+                    value: t.value,
+                    child: Text('Move to ${t.label}'),
+                  ),
+                if (onClearTier != null)
+                  const PopupMenuItem<String>(
+                    value: 'unrank',
+                    child: Text('Move to Unranked'),
+                  ),
+              ],
+            ),
         ],
       ),
     );
