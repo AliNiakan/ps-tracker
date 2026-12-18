@@ -51,6 +51,63 @@ async function getServiceAuthTokens(): Promise<{ accessToken: string } | null> {
   return { accessToken: auth.accessToken };
 }
 
+function pickBestAvatarUrl(
+  avatarUrls?: Array<{ size?: string; avatarUrl?: string }>,
+): string | null {
+  if (!avatarUrls || avatarUrls.length === 0) return null;
+  const preferred =
+    avatarUrls.find((a) => a.size?.toLowerCase() === "xl")?.avatarUrl ??
+    avatarUrls.find((a) => a.size?.toLowerCase() === "l")?.avatarUrl ??
+    avatarUrls[avatarUrls.length - 1]?.avatarUrl ??
+    avatarUrls[0]?.avatarUrl;
+  return preferred ? preferred.replace(/^http:\/\//i, "https://") : null;
+}
+
+async function syncAppProfileIdentity(
+  dbClient: ReturnType<typeof createClient>,
+  userId: string,
+  onlineId: string,
+  avatarUrl: string | null,
+  aboutMe: string | null,
+) {
+  const { data: currentProf } = await dbClient
+    .from("profiles")
+    .select("avatar_url, bio")
+    .eq("id", userId)
+    .maybeSingle();
+
+  const updatePayload: Record<string, unknown> = {
+    psn_online_id: onlineId,
+    display_name: onlineId,
+  };
+
+  const currentAvatar = currentProf?.avatar_url as string | null;
+  if (
+    avatarUrl &&
+    (!currentAvatar ||
+      currentAvatar.includes("playstation.net") ||
+      currentAvatar.includes("playstation.com"))
+  ) {
+    updatePayload.avatar_url = avatarUrl;
+  }
+
+  const currentBio = (currentProf?.bio as string | null) ?? "";
+  if (!currentBio.trim() && aboutMe && aboutMe.trim()) {
+    updatePayload.bio = aboutMe.trim();
+  }
+
+  await dbClient.from("profiles").update(updatePayload).eq("id", userId);
+
+  // Also align @username with the PSN Online ID if available
+  const cleanUsername = onlineId.toLowerCase().replace(/[^a-z0-9_]/g, "_").slice(0, 30);
+  if (cleanUsername.length >= 3) {
+    await dbClient
+      .from("profiles")
+      .update({ username: cleanUsername })
+      .eq("id", userId);
+  }
+}
+
 function cleanTitleForSearch(title: string): string {
   return title
     .replace(/[™®©]/g, "")
@@ -337,7 +394,7 @@ Deno.serve(async (req) => {
       const prof = await getProfileFromUserName(serviceAuth, targetOnlineId);
       const accountId = prof.profile.accountId;
       const resolvedOnlineId = prof.profile.onlineId ?? targetOnlineId;
-      const avatarUrl = prof.profile.avatarUrls?.[0]?.avatarUrl ?? null;
+      const avatarUrl = pickBestAvatarUrl(prof.profile.avatarUrls);
       const aboutMe = prof.profile.aboutMe ?? "";
       const isPlus = Boolean(prof.profile.plus);
       const isVerified = aboutMe.toUpperCase().includes(verifyCode);
@@ -403,10 +460,13 @@ Deno.serve(async (req) => {
         return jsonResponse({ error: `Database save failed: ${connErr.message}` }, 500);
       }
 
-      await dbClient
-        .from("profiles")
-        .update({ psn_online_id: resolvedOnlineId })
-        .eq("id", user.id);
+      await syncAppProfileIdentity(
+        dbClient,
+        user.id,
+        resolvedOnlineId,
+        avatarUrl,
+        aboutMe,
+      );
 
       return jsonResponse({
         status: "ok",
@@ -576,13 +636,15 @@ Deno.serve(async (req) => {
         warnings,
       );
       const e = summary.earnedTrophies;
+      const resolvedOnlineId = prof.profile.onlineId ?? conn.online_id;
+      const resolvedAvatar = pickBestAvatarUrl(prof.profile.avatarUrls);
       const { error: refreshErr } = await dbClient.from("connected_accounts").upsert(
         {
           user_id: user.id,
           provider: "psn",
           account_id: prof.profile.accountId,
-          online_id: prof.profile.onlineId ?? conn.online_id,
-          avatar_url: prof.profile.avatarUrls?.[0]?.avatarUrl ?? null,
+          online_id: resolvedOnlineId,
+          avatar_url: resolvedAvatar,
           about_me: prof.profile.aboutMe ?? null,
           is_plus: Boolean(prof.profile.plus),
           trophy_level: summary.trophyLevel ?? 1,
@@ -601,6 +663,13 @@ Deno.serve(async (req) => {
       if (refreshErr) {
         return jsonResponse({ error: `Database save failed: ${refreshErr.message}` }, 500);
       }
+      await syncAppProfileIdentity(
+        dbClient,
+        user.id,
+        resolvedOnlineId,
+        resolvedAvatar,
+        prof.profile.aboutMe ?? null,
+      );
       return jsonResponse({
         status: "ok",
         online_id: prof.profile.onlineId ?? conn.online_id,
@@ -623,7 +692,7 @@ Deno.serve(async (req) => {
       try {
         const prof = await getProfileFromUserName(authorization, String(payload.onlineIdHint));
         onlineId = prof.profile.onlineId ?? String(payload.onlineIdHint);
-        avatarUrl = prof.profile.avatarUrls?.[0]?.avatarUrl ?? null;
+        avatarUrl = pickBestAvatarUrl(prof.profile.avatarUrls);
         aboutMe = prof.profile.aboutMe ?? null;
         isPlus = Boolean(prof.profile.plus);
       } catch {
@@ -658,10 +727,13 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: `Database save failed: ${meErr.message}` }, 500);
     }
 
-    await dbClient
-      .from("profiles")
-      .update({ psn_online_id: onlineId })
-      .eq("id", user.id);
+    await syncAppProfileIdentity(
+      dbClient,
+      user.id,
+      onlineId,
+      avatarUrl,
+      aboutMe,
+    );
 
     const syncedGames = await syncGamesForTarget(
       dbClient,

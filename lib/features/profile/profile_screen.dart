@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/widgets/game_cover_image.dart';
+import '../../core/widgets/ps_avatar.dart';
 import '../../core/widgets/ps_badge.dart';
 import '../../core/widgets/ps_card.dart';
 import '../../core/widgets/trophy_icon.dart';
@@ -85,25 +86,15 @@ class ProfileScreen extends ConsumerWidget {
                           children: [
                             Row(
                               children: [
-                                CircleAvatar(
+                                PsAvatar(
+                                  displayName: psn?.onlineId ??
+                                      profile?.displayName ??
+                                      'PS Player',
+                                  imageUrl:
+                                      (profile?.avatarUrl?.isNotEmpty ?? false)
+                                          ? profile!.avatarUrl
+                                          : psn?.avatarUrl,
                                   radius: 30,
-                                  backgroundColor: AppColors.bgElevated,
-                                  backgroundImage: profile?.avatarUrl != null &&
-                                          profile!.avatarUrl!.isNotEmpty
-                                      ? NetworkImage(profile.avatarUrl!)
-                                      : null,
-                                  child: (profile?.avatarUrl == null ||
-                                          profile!.avatarUrl!.isEmpty)
-                                      ? Text(
-                                          (profile?.displayName ?? 'P')[0]
-                                              .toUpperCase(),
-                                          style: const TextStyle(
-                                            fontSize: 22,
-                                            fontWeight: FontWeight.w700,
-                                            color: AppColors.psBlueBright,
-                                          ),
-                                        )
-                                      : null,
                                 ),
                                 const SizedBox(width: 14),
                                 Expanded(
@@ -115,7 +106,8 @@ class ProfileScreen extends ConsumerWidget {
                                         children: [
                                           Flexible(
                                             child: Text(
-                                              profile?.displayName ??
+                                              psn?.onlineId ??
+                                                  profile?.displayName ??
                                                   'PS Player',
                                               style: Theme.of(context)
                                                   .textTheme

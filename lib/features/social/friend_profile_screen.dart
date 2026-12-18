@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/widgets/game_cover_image.dart';
+import '../../core/widgets/ps_avatar.dart';
 import '../../core/widgets/ps_badge.dart';
 import '../../core/widgets/ps_card.dart';
 import '../../core/widgets/ps_empty_state.dart';
@@ -75,17 +76,12 @@ class _FriendProfileScreenState extends ConsumerState<FriendProfileScreen> {
                     PsCard(
                       child: Row(
                         children: [
-                          CircleAvatar(
+                          PsAvatar(
+                            displayName: psn?.onlineId ?? prof.displayName,
+                            imageUrl: (prof.avatarUrl?.isNotEmpty ?? false)
+                                ? prof.avatarUrl
+                                : psn?.avatarUrl,
                             radius: 30,
-                            backgroundColor: AppColors.psBlueSubtle,
-                            child: Text(
-                              prof.displayName[0].toUpperCase(),
-                              style: const TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.psBlueBright,
-                              ),
-                            ),
                           ),
                           const SizedBox(width: 14),
                           Expanded(

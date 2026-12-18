@@ -5,6 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/utils/date_formatters.dart';
 import '../../core/utils/validators.dart';
+import '../../core/widgets/ps_avatar.dart';
 import '../../core/widgets/ps_badge.dart';
 import '../../core/widgets/ps_card.dart';
 import '../../core/widgets/trophy_icon.dart';
@@ -166,6 +167,10 @@ class _PsnConnectScreenState extends ConsumerState<PsnConnectScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (profileState.isLoading) ...[
+                  const LinearProgressIndicator(),
+                  const SizedBox(height: AppSpacing.md),
+                ],
                 if (profileState.errorMessage != null) ...[
                   PsCard(
                     borderColor: AppColors.error.withValues(alpha: 0.5),
@@ -210,16 +215,10 @@ class _PsnConnectScreenState extends ConsumerState<PsnConnectScreen> {
                       children: [
                         Row(
                           children: [
-                            CircleAvatar(
+                            PsAvatar(
+                              displayName: psn.onlineId,
+                              imageUrl: psn.avatarUrl,
                               radius: 26,
-                              backgroundColor: AppColors.psBlueSubtle,
-                              backgroundImage: psn.avatarUrl != null
-                                  ? NetworkImage(psn.avatarUrl!)
-                                  : null,
-                              child: psn.avatarUrl == null
-                                  ? const Icon(Icons.person_rounded,
-                                      color: AppColors.psBlueBright)
-                                  : null,
                             ),
                             const SizedBox(width: 14),
                             Expanded(

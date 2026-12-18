@@ -50,7 +50,7 @@ class HomeScreen extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Welcome back, ${profile?.displayName ?? 'Player'}',
+              'Welcome back, ${psn?.onlineId ?? profile?.displayName ?? 'Player'}',
               style: Theme.of(context).textTheme.headlineSmall,
             ),
             Text(

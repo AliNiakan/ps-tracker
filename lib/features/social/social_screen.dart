@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/utils/date_formatters.dart';
+import '../../core/widgets/ps_avatar.dart';
 import '../../core/widgets/ps_badge.dart';
 import '../../core/widgets/ps_card.dart';
 import '../../core/widgets/ps_empty_state.dart';
@@ -125,17 +126,11 @@ class _SocialScreenState extends ConsumerState<SocialScreen>
                                       context.push('/user/${act.userId}'),
                                   child: Row(
                                     children: [
-                                      CircleAvatar(
+                                      PsAvatar(
+                                        displayName:
+                                            act.author?.displayName ?? 'Player',
+                                        imageUrl: act.author?.avatarUrl,
                                         radius: 20,
-                                        backgroundColor: AppColors.psBlueSubtle,
-                                        child: Text(
-                                          (act.author?.displayName ?? 'P')[0]
-                                              .toUpperCase(),
-                                          style: const TextStyle(
-                                            color: AppColors.psBlueBright,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
                                       ),
                                       const SizedBox(width: 12),
                                       Expanded(
@@ -222,14 +217,10 @@ class _SocialScreenState extends ConsumerState<SocialScreen>
                                       context.push('/user/${friend.id}'),
                                   child: Row(
                                     children: [
-                                      CircleAvatar(
-                                        backgroundColor: AppColors.psBlueSubtle,
-                                        child: Text(
-                                          friend.displayName[0].toUpperCase(),
-                                          style: const TextStyle(
-                                            color: AppColors.psBlueBright,
-                                          ),
-                                        ),
+                                      PsAvatar(
+                                        displayName: friend.displayName,
+                                        imageUrl: friend.avatarUrl,
+                                        radius: 20,
                                       ),
                                       const SizedBox(width: 12),
                                       Expanded(

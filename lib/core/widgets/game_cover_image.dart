@@ -25,9 +25,12 @@ class GameCoverImage extends StatelessWidget {
   final double borderRadius;
   final BoxFit fit;
 
-  String? _resolveDisplayUrl(String? raw) {
+  static String? resolveImageUrl(String? raw) {
     if (raw == null || raw.trim().isEmpty) return null;
-    final httpsUrl = raw.trim().replaceFirst(RegExp(r'^http://', caseSensitive: false), 'https://');
+    final httpsUrl = raw.trim().replaceFirst(
+          RegExp(r'^http://', caseSensitive: false),
+          'https://',
+        );
     if (kIsWeb && AppConfig.isSupabaseConfigured) {
       final lower = httpsUrl.toLowerCase();
       final needsProxy = lower.contains('playstation.net') ||
@@ -42,7 +45,7 @@ class GameCoverImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final resolvedUrl = _resolveDisplayUrl(coverUrl);
+    final resolvedUrl = resolveImageUrl(coverUrl);
     final child = ClipRRect(
       borderRadius: BorderRadius.circular(borderRadius),
       child: resolvedUrl != null
