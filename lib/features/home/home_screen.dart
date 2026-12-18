@@ -5,6 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/utils/date_formatters.dart';
 import '../../core/widgets/game_cover_image.dart';
+import '../../core/widgets/ps_avatar.dart';
 import '../../core/widgets/ps_badge.dart';
 import '../../core/widgets/ps_card.dart';
 import '../../core/widgets/ps_empty_state.dart';
@@ -28,6 +29,8 @@ class HomeScreen extends ConsumerWidget {
 
     final profile = profileState.profile;
     final psn = profileState.psnAccount;
+    final displayId = psn?.onlineId ?? profile?.displayName ?? 'Player';
+
     final recentlyPlayed = [...libraryState.games]..sort((a, b) {
         final da = a.lastPlayedAt ?? a.updatedAt ?? DateTime(1990);
         final db = b.lastPlayedAt ?? b.updatedAt ?? DateTime(1990);
@@ -37,33 +40,60 @@ class HomeScreen extends ConsumerWidget {
         .where((g) =>
             g.status == GameStatus.playing || g.status == GameStatus.replaying)
         .toList();
-    final homeShowcaseGames =
-        currentlyPlaying.isNotEmpty ? currentlyPlaying : recentlyPlayed.take(10).toList();
+    final homeShowcaseGames = currentlyPlaying.isNotEmpty
+        ? currentlyPlaying
+        : recentlyPlayed.take(10).toList();
+
     final activeGoals =
         libraryState.goals.where((g) => !g.isCompleted).take(3).toList();
     final nearCompletion =
         libraryState.games.where((g) => g.isNearCompletion).take(4).toList();
 
+    final platDisplay =
+        psn != null ? psn.platinumCount : libraryState.platinumGameCount;
+
     return Scaffold(
       appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        titleSpacing: AppSpacing.md,
+        title: Row(
           children: [
-            Text(
-              'Welcome back, ${psn?.onlineId ?? profile?.displayName ?? 'Player'}',
-              style: Theme.of(context).textTheme.headlineSmall,
+            PsAvatar(
+              displayName: displayId,
+              imageUrl: (profile?.avatarUrl?.isNotEmpty ?? false)
+                  ? profile!.avatarUrl
+                  : psn?.avatarUrl,
+              radius: 18,
             ),
-            Text(
-              auth.isLocalPreview
-                  ? 'Local Device Mode • Not synced to cloud'
-                  : (psn != null
-                      ? 'PSN: ${psn.onlineId} • Synced ${DateFormatters.relativeTime(psn.lastSyncedAt)}'
-                      : 'Track Your Games. Celebrate Your Journey.'),
-              style: Theme.of(context).textTheme.bodySmall,
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    displayId,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  Text(
+                    auth.isLocalPreview
+                        ? 'Local Device Mode'
+                        : (psn != null
+                            ? 'Synced ${DateFormatters.relativeTime(psn.lastSyncedAt)}'
+                            : 'PlayStation Companion'),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
             ),
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'Gaming Wrapped',
+            onPressed: () => context.push('/wrapped'),
+            icon: const Icon(Icons.auto_awesome_outlined),
+          ),
           IconButton(
             tooltip: 'Notifications',
             onPressed: () => context.push('/notifications'),
@@ -73,11 +103,6 @@ class HomeScreen extends ConsumerWidget {
                     child: const Icon(Icons.notifications_outlined),
                   )
                 : const Icon(Icons.notifications_outlined),
-          ),
-          IconButton(
-            tooltip: 'Gaming Wrapped',
-            onPressed: () => context.push('/wrapped'),
-            icon: const Icon(Icons.auto_awesome_outlined),
           ),
           const SizedBox(width: 4),
         ],
@@ -91,10 +116,16 @@ class HomeScreen extends ConsumerWidget {
         },
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(AppSpacing.md),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.xs,
+            AppSpacing.md,
+            AppSpacing.xl,
+          ),
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: AppSpacing.maxContentWidth),
+              constraints:
+                  const BoxConstraints(maxWidth: AppSpacing.maxContentWidth),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -113,175 +144,15 @@ class HomeScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: AppSpacing.md),
                   ],
-                  // Overview Metrics & PSN Status
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final isWide = constraints.maxWidth >= 720;
-                      return GridView.count(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        crossAxisCount: isWide ? 4 : 2,
-                        mainAxisSpacing: AppSpacing.sm,
-                        crossAxisSpacing: AppSpacing.sm,
-                        childAspectRatio: isWide ? 2.2 : 1.75,
-                        children: [
-                          _StatTile(
-                            label: 'Library Games',
-                            value: '${libraryState.games.length}',
-                            icon: Icons.collections_bookmark_rounded,
-                            color: AppColors.psBlueBright,
-                            onTap: () => context.go('/library'),
-                          ),
-                          _StatTile(
-                            label: 'Completed',
-                            value: '${libraryState.completedCount}',
-                            icon: Icons.check_circle_outline_rounded,
-                            color: AppColors.success,
-                            onTap: () => context.go('/library'),
-                          ),
-                          _StatTile(
-                            label: 'Platinums',
-                            value: psn != null
-                                ? '${psn.platinumCount}'
-                                : '${libraryState.platinumGameCount}',
-                            icon: Icons.emoji_events_rounded,
-                            color: AppColors.platinum,
-                            onTap: () => context.push('/trophy-room'),
-                          ),
-                          _StatTile(
-                            label: 'Avg Rating',
-                            value: libraryState.averageRating != null
-                                ? libraryState.averageRating!.toStringAsFixed(1)
-                                : '—',
-                            icon: Icons.star_rounded,
-                            color: AppColors.gold,
-                            onTap: () => context.push('/tier-list'),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
 
-                  // Quick Navigation Strip
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
+                  // Unified Player & Trophy Hero Card
+                  PsCard(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    borderColor: AppColors.borderStrong,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _QuickChip(
-                          label: 'Trophy Room',
-                          icon: Icons.emoji_events_outlined,
-                          onTap: () => context.push('/trophy-room'),
-                        ),
-                        const SizedBox(width: 8),
-                        _QuickChip(
-                          label: 'Tier List',
-                          icon: Icons.view_list_rounded,
-                          onTap: () => context.push('/tier-list'),
-                        ),
-                        const SizedBox(width: 8),
-                        _QuickChip(
-                          label: "Can't Wait For",
-                          icon: Icons.upcoming_outlined,
-                          onTap: () => context.push('/cant-wait-for'),
-                        ),
-                        const SizedBox(width: 8),
-                        _QuickChip(
-                          label: 'Want to Play',
-                          icon: Icons.bookmark_border_rounded,
-                          onTap: () => context.push('/want-to-play'),
-                        ),
-                        const SizedBox(width: 8),
-                        _QuickChip(
-                          label: 'Replay List',
-                          icon: Icons.replay_rounded,
-                          onTap: () => context.push('/replay-list'),
-                        ),
-                        const SizedBox(width: 8),
-                        _QuickChip(
-                          label: 'GOTY',
-                          icon: Icons.workspace_premium_outlined,
-                          onTap: () => context.push('/goty'),
-                        ),
-                        const SizedBox(width: 8),
-                        _QuickChip(
-                          label: 'Goals',
-                          icon: Icons.flag_outlined,
-                          onTap: () => context.push('/goals'),
-                        ),
-                        const SizedBox(width: 8),
-                        _QuickChip(
-                          label: 'Journal',
-                          icon: Icons.menu_book_outlined,
-                          onTap: () => context.push('/journal'),
-                        ),
-                        const SizedBox(width: 8),
-                        _QuickChip(
-                          label: 'Compare Ratings',
-                          icon: Icons.compare_arrows_rounded,
-                          onTap: () => context.push('/compare-reviews'),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-
-                  // PSN Banner if not connected
-                  if (psn == null) ...[
-                    PsCard(
-                      borderColor: AppColors.psBlue.withValues(alpha: 0.45),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: AppColors.psBlueSubtle,
-                              borderRadius:
-                                  BorderRadius.circular(AppSpacing.radiusSm),
-                            ),
-                            child: const Icon(
-                              Icons.link_rounded,
-                              color: AppColors.psBlueBright,
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          const Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Connect PlayStation Network',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.textPrimary,
-                                  ),
-                                ),
-                                SizedBox(height: 2),
-                                Text(
-                                  'Sync your trophy level, earned trophies, and played titles securely without sharing your password.',
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    color: AppColors.textSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          OutlinedButton(
-                            onPressed: () => context.push('/psn-connect'),
-                            child: const Text('Connect'),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                  ] else ...[
-                    PsCard(
-                      onTap: () => context.push('/trophy-room'),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
+                        if (psn != null) ...[
                           Row(
                             children: [
                               PsBadge(
@@ -290,16 +161,34 @@ class HomeScreen extends ConsumerWidget {
                                 icon: Icons.shield_outlined,
                               ),
                               const SizedBox(width: 8),
-                              VerificationSourceBadge(
-                                isPsnVerified: psn.isVerified,
+                              PsBadge(
+                                label: psn.isVerified
+                                    ? 'PSN Verified'
+                                    : 'PSN Synced',
+                                color: psn.isVerified
+                                    ? AppColors.psBlueBright
+                                    : AppColors.success,
+                                icon: psn.isVerified
+                                    ? Icons.verified_rounded
+                                    : Icons.sync_rounded,
                                 compact: true,
                               ),
                               const Spacer(),
                               Text(
-                                '${psn.trophyProgress}% to next level',
+                                '${psn.trophyProgress}% to Lv.${psn.trophyLevel + 1}',
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                             ],
+                          ),
+                          const SizedBox(height: 10),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(4),
+                            child: LinearProgressIndicator(
+                              value: psn.trophyProgress / 100,
+                              minHeight: 5,
+                              backgroundColor: AppColors.bgElevated,
+                              color: AppColors.psBlueBright,
+                            ),
                           ),
                           const SizedBox(height: 12),
                           TrophyCountsRow(
@@ -308,13 +197,101 @@ class HomeScreen extends ConsumerWidget {
                             silver: psn.silverCount,
                             bronze: psn.bronzeCount,
                           ),
+                          const Divider(height: 22),
+                        ] else ...[
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(9),
+                                decoration: BoxDecoration(
+                                  color: AppColors.psBlueSubtle,
+                                  borderRadius: BorderRadius.circular(
+                                      AppSpacing.radiusSm),
+                                ),
+                                child: const Icon(
+                                  Icons.link_rounded,
+                                  color: AppColors.psBlueBright,
+                                  size: 20,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              const Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Connect PlayStation Network',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.textPrimary,
+                                      ),
+                                    ),
+                                    SizedBox(height: 2),
+                                    Text(
+                                      'Import your trophy level, games, and avatar in 1 step.',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              ElevatedButton(
+                                onPressed: () => context.push('/psn-connect'),
+                                child: const Text('Connect'),
+                              ),
+                            ],
+                          ),
+                          const Divider(height: 22),
                         ],
-                      ),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _CompactMetric(
+                                label: 'Library Games',
+                                value: '${libraryState.games.length}',
+                                onTap: () => context.go('/library'),
+                              ),
+                            ),
+                            _MetricDivider(),
+                            Expanded(
+                              child: _CompactMetric(
+                                label: 'Completed',
+                                value: '${libraryState.completedCount}',
+                                onTap: () => context.go('/library'),
+                              ),
+                            ),
+                            _MetricDivider(),
+                            Expanded(
+                              child: _CompactMetric(
+                                label: 'Platinums',
+                                value: '$platDisplay',
+                                valueColor: AppColors.platinum,
+                                onTap: () => context.push('/trophy-room'),
+                              ),
+                            ),
+                            _MetricDivider(),
+                            Expanded(
+                              child: _CompactMetric(
+                                label: 'Avg Rating',
+                                value: libraryState.averageRating != null
+                                    ? libraryState.averageRating!
+                                        .toStringAsFixed(1)
+                                    : '—',
+                                valueColor: AppColors.gold,
+                                onTap: () => context.push('/tier-list'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: AppSpacing.lg),
-                  ],
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
 
-                  // Currently Playing / Recently Played
+                  // Recently Played / Currently Playing Posters
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -326,25 +303,25 @@ class HomeScreen extends ConsumerWidget {
                       ),
                       TextButton(
                         onPressed: () => context.go('/library'),
-                        child: const Text('View Library'),
+                        child: const Text('See All'),
                       ),
                     ],
                   ),
-                  const SizedBox(height: AppSpacing.sm),
+                  const SizedBox(height: AppSpacing.xs),
                   if (libraryState.isLoading && libraryState.games.isEmpty)
                     const PsGridSkeleton(itemCount: 4)
                   else if (homeShowcaseGames.isEmpty)
                     PsEmptyState(
                       icon: Icons.sports_esports_outlined,
-                      title: 'No active games yet',
+                      title: 'No games in your library yet',
                       message:
-                          'Add a game from Discover or your Library and set its status to Playing.',
+                          'Browse Discover, add a game manually, or link your PSN Online ID to import your collection.',
                       actionLabel: 'Browse Discover',
                       onAction: () => context.go('/discover'),
                     )
                   else
                     SizedBox(
-                      height: 244,
+                      height: 252,
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
                         itemCount: homeShowcaseGames.length,
@@ -352,7 +329,7 @@ class HomeScreen extends ConsumerWidget {
                         itemBuilder: (context, index) {
                           final ug = homeShowcaseGames[index];
                           return SizedBox(
-                            width: 148,
+                            width: 150,
                             child: PsCard(
                               padding: const EdgeInsets.all(8),
                               onTap: () => context.push(
@@ -363,10 +340,40 @@ class HomeScreen extends ConsumerWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Expanded(
-                                    child: GameCoverImage(
-                                      title: ug.game.title,
-                                      coverUrl: ug.game.coverUrl,
-                                      width: double.infinity,
+                                    child: Stack(
+                                      children: [
+                                        Positioned.fill(
+                                          child: GameCoverImage(
+                                            title: ug.game.title,
+                                            coverUrl: ug.game.coverUrl,
+                                            width: double.infinity,
+                                          ),
+                                        ),
+                                        Positioned(
+                                          top: 6,
+                                          left: 6,
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 6,
+                                              vertical: 2,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: AppColors.bgPrimary
+                                                  .withValues(alpha: 0.85),
+                                              borderRadius:
+                                                  BorderRadius.circular(4),
+                                            ),
+                                            child: Text(
+                                              ug.platform,
+                                              style: const TextStyle(
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.w700,
+                                                color: AppColors.textPrimary,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                   const SizedBox(height: 8),
@@ -374,25 +381,36 @@ class HomeScreen extends ConsumerWidget {
                                     ug.game.title,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: Theme.of(context).textTheme.titleMedium,
+                                    style:
+                                        Theme.of(context).textTheme.titleMedium,
                                   ),
                                   const SizedBox(height: 4),
                                   Row(
                                     children: [
-                                      Text(
-                                        ug.platform,
-                                        style: Theme.of(context).textTheme.bodySmall,
-                                      ),
-                                      const Spacer(),
-                                      if (ug.trophyProgress > 0)
-                                        Text(
-                                          '${ug.trophyProgress}%',
-                                          style: const TextStyle(
-                                            fontSize: 11.5,
-                                            fontWeight: FontWeight.w600,
-                                            color: AppColors.psBlueBright,
+                                      Expanded(
+                                        child: ClipRRect(
+                                          borderRadius:
+                                              BorderRadius.circular(2),
+                                          child: LinearProgressIndicator(
+                                            value: ug.trophyProgress / 100,
+                                            minHeight: 4,
+                                            backgroundColor:
+                                                AppColors.bgElevated,
+                                            color: ug.trophyProgress == 100
+                                                ? AppColors.platinum
+                                                : AppColors.psBlueBright,
                                           ),
                                         ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        '${ug.trophyProgress}%',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
                                     ],
                                   ),
                                 ],
@@ -403,6 +421,90 @@ class HomeScreen extends ConsumerWidget {
                       ),
                     ),
 
+                  const SizedBox(height: AppSpacing.lg),
+
+                  // Structured Hubs & Collections Grid (replaces old clipped chip bar)
+                  Text(
+                    'Collections & Hubs',
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final cols = constraints.maxWidth >= 780 ? 4 : 2;
+                      final ratio = constraints.maxWidth >= 780 ? 2.45 : 2.15;
+                      return GridView.count(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        crossAxisCount: cols,
+                        mainAxisSpacing: 10,
+                        crossAxisSpacing: 10,
+                        childAspectRatio: ratio,
+                        children: [
+                          _HubTile(
+                            icon: Icons.emoji_events_rounded,
+                            color: AppColors.platinum,
+                            title: 'Trophy Room',
+                            subtitle: '$platDisplay Platinums',
+                            onTap: () => context.push('/trophy-room'),
+                          ),
+                          _HubTile(
+                            icon: Icons.view_list_rounded,
+                            color: AppColors.psBlueBright,
+                            title: 'Tier List',
+                            subtitle: 'Rank S through D',
+                            onTap: () => context.push('/tier-list'),
+                          ),
+                          _HubTile(
+                            icon: Icons.upcoming_rounded,
+                            color: AppColors.violet,
+                            title: "Can't Wait For",
+                            subtitle:
+                                '${libraryState.anticipated.length} anticipated',
+                            onTap: () => context.push('/cant-wait-for'),
+                          ),
+                          _HubTile(
+                            icon: Icons.bookmark_rounded,
+                            color: AppColors.info,
+                            title: 'Want to Play',
+                            subtitle:
+                                '${libraryState.wantToPlay.length} queued',
+                            onTap: () => context.push('/want-to-play'),
+                          ),
+                          _HubTile(
+                            icon: Icons.flag_rounded,
+                            color: AppColors.success,
+                            title: 'Gaming Goals',
+                            subtitle: '${activeGoals.length} active',
+                            onTap: () => context.push('/goals'),
+                          ),
+                          _HubTile(
+                            icon: Icons.menu_book_rounded,
+                            color: AppColors.gold,
+                            title: 'Journal',
+                            subtitle: '${libraryState.journal.length} entries',
+                            onTap: () => context.push('/journal'),
+                          ),
+                          _HubTile(
+                            icon: Icons.replay_rounded,
+                            color: AppColors.textSecondary,
+                            title: 'Replay List',
+                            subtitle:
+                                '${libraryState.replayList.length} games',
+                            onTap: () => context.push('/replay-list'),
+                          ),
+                          _HubTile(
+                            icon: Icons.compare_arrows_rounded,
+                            color: AppColors.warning,
+                            title: 'Compare & GOTY',
+                            subtitle: 'Ratings & awards',
+                            onTap: () => context.push('/compare-reviews'),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+
                   if (nearCompletion.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.lg),
                     Text(
@@ -412,7 +514,8 @@ class HomeScreen extends ConsumerWidget {
                     const SizedBox(height: AppSpacing.sm),
                     for (final ug in nearCompletion) ...[
                       PsCard(
-                        onTap: () => context.push('/game/${ug.gameId}', extra: ug),
+                        onTap: () =>
+                            context.push('/game/${ug.gameId}', extra: ug),
                         child: Row(
                           children: [
                             GameCoverImage(
@@ -428,7 +531,8 @@ class HomeScreen extends ConsumerWidget {
                                 children: [
                                   Text(
                                     ug.game.title,
-                                    style: Theme.of(context).textTheme.titleMedium,
+                                    style:
+                                        Theme.of(context).textTheme.titleMedium,
                                   ),
                                   const SizedBox(height: 6),
                                   LinearProgressIndicator(
@@ -483,7 +587,8 @@ class HomeScreen extends ConsumerWidget {
                                 Expanded(
                                   child: Text(
                                     goal.title,
-                                    style: Theme.of(context).textTheme.titleMedium,
+                                    style:
+                                        Theme.of(context).textTheme.titleMedium,
                                   ),
                                 ),
                                 Text(
@@ -516,71 +621,115 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-class _StatTile extends StatelessWidget {
-  const _StatTile({
+class _CompactMetric extends StatelessWidget {
+  const _CompactMetric({
     required this.label,
     required this.value,
-    required this.icon,
-    required this.color,
+    this.valueColor,
     this.onTap,
   });
 
   final String label;
   final String value;
-  final IconData icon;
-  final Color color;
+  final Color? valueColor;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return PsCard(
+    return InkWell(
+      borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
       onTap: onTap,
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            children: [
-              Icon(icon, size: 18, color: color),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ),
-            ],
-          ),
-          Text(
-            value,
-            style: Theme.of(context).textTheme.headlineMedium,
-          ),
-        ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+        child: Column(
+          children: [
+            Text(
+              value,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: valueColor ?? AppColors.textPrimary,
+                  ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _QuickChip extends StatelessWidget {
-  const _QuickChip({
-    required this.label,
+class _MetricDivider extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 1,
+      height: 28,
+      color: AppColors.border,
+    );
+  }
+}
+
+class _HubTile extends StatelessWidget {
+  const _HubTile({
     required this.icon,
+    required this.color,
+    required this.title,
+    required this.subtitle,
     required this.onTap,
   });
 
-  final String label;
   final IconData icon;
+  final Color color;
+  final String title;
+  final String subtitle;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return ActionChip(
-      avatar: Icon(icon, size: 16, color: AppColors.psBlueBright),
-      label: Text(label),
-      onPressed: onTap,
+    return PsCard(
+      onTap: onTap,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      child: Row(
+        children: [
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(icon, size: 17, color: color),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

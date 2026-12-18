@@ -65,6 +65,7 @@ jobs:
             BASE_HREF="${{ vars.WEB_BASE_HREF }}"
           fi
           flutter build web --release \
+            --pwa-strategy=none \
             --base-href "$BASE_HREF" \
             --dart-define=SUPABASE_URL="${SUPABASE_URL}" \
             --dart-define=SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY}" \

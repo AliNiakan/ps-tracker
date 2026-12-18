@@ -98,8 +98,22 @@ class TrophyRoomScreen extends ConsumerWidget {
                               ],
                             ),
                           ),
-                          VerificationSourceBadge(
-                            isPsnVerified: psn?.isVerified ?? false,
+                          PsBadge(
+                            label: psn == null
+                                ? 'Manual Entry'
+                                : (psn.isVerified
+                                    ? 'PSN Verified'
+                                    : 'PSN Synced'),
+                            color: psn == null
+                                ? AppColors.textSecondary
+                                : (psn.isVerified
+                                    ? AppColors.psBlueBright
+                                    : AppColors.success),
+                            icon: psn == null
+                                ? Icons.edit_note_rounded
+                                : (psn.isVerified
+                                    ? Icons.verified_rounded
+                                    : Icons.sync_rounded),
                           ),
                         ],
                       ),
