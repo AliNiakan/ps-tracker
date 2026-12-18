@@ -1,0 +1,151 @@
+name: Android Build
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+    inputs:
+      build_release:
+        description: 'Build signed release APK (requires keystore secrets)'
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  build-android:
+    name: Analyze, Test & Build APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      - name: Prepare Android Gradle wrapper and platform files
+        run: |
+          flutter create --platforms=android --org com.aliniakan --project-name ps_tracker /tmp/ps_scaffold
+          cp -r /tmp/ps_scaffold/android/gradle android/
+          cp /tmp/ps_scaffold/android/gradlew android/
+          cp /tmp/ps_scaffold/android/gradlew.bat android/
+          chmod +x android/gradlew
+          cp -n /tmp/ps_scaffold/android/build.gradle* android/ || true
+          cp -n /tmp/ps_scaffold/android/settings.gradle* android/ || true
+          cp -n /tmp/ps_scaffold/android/gradle.properties android/ || true
+          cp -n /tmp/ps_scaffold/android/app/build.gradle* android/app/ || true
+          cp -rn /tmp/ps_scaffold/android/app/src/main/res/mipmap-* android/app/src/main/res/ || true
+          if [ -f android/app/build.gradle.kts ]; then
+            sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/' android/app/build.gradle.kts
+          elif [ -f android/app/build.gradle ]; then
+            sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/' android/app/build.gradle
+            sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion 23/' android/app/build.gradle
+          fi
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run static analysis
+        run: flutter analyze
+
+      - name: Run automated tests
+        run: flutter test --reporter expanded
+
+      - name: Build Debug APK
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL || secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY || secrets.SUPABASE_ANON_KEY }}
+          RAWG_API_KEY: ${{ vars.RAWG_API_KEY || secrets.RAWG_API_KEY }}
+          PSN_SYNC_FUNCTION_URL: ${{ vars.PSN_SYNC_FUNCTION_URL || secrets.PSN_SYNC_FUNCTION_URL }}
+        run: |
+          flutter build apk --debug \
+            --dart-define=SUPABASE_URL="${SUPABASE_URL}" \
+            --dart-define=SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY}" \
+            --dart-define=RAWG_API_KEY="${RAWG_API_KEY}" \
+            --dart-define=PSN_SYNC_FUNCTION_URL="${PSN_SYNC_FUNCTION_URL}"
+
+      - name: Upload Debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ps-tracker-debug-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          retention-days: 30
+
+      - name: Configure Release Signing (when secrets are provided)
+        id: release_signing
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.build_release) && secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+          cat <<EOF > android/key.properties
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyPassword=$ANDROID_KEY_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          storeFile=upload-keystore.jks
+          EOF
+          if [ -f android/app/build.gradle.kts ]; then
+            cat <<'KTS' >> android/app/build.gradle.kts
+
+          // Release signing configured by CI when keystore secrets are present
+          val keyPropsFile = rootProject.file("key.properties")
+          if (keyPropsFile.exists()) {
+              val props = java.util.Properties()
+              props.load(java.io.FileInputStream(keyPropsFile))
+              android.signingConfigs.create("release") {
+                  keyAlias = props.getProperty("keyAlias")
+                  keyPassword = props.getProperty("keyPassword")
+                  storeFile = file(props.getProperty("storeFile"))
+                  storePassword = props.getProperty("storePassword")
+              }
+              android.buildTypes.getByName("release").signingConfig = android.signingConfigs.getByName("release")
+          }
+          KTS
+          fi
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+
+      - name: Build Signed Release APK
+        if: steps.release_signing.outputs.enabled == 'true'
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL || secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY || secrets.SUPABASE_ANON_KEY }}
+          RAWG_API_KEY: ${{ vars.RAWG_API_KEY || secrets.RAWG_API_KEY }}
+          PSN_SYNC_FUNCTION_URL: ${{ vars.PSN_SYNC_FUNCTION_URL || secrets.PSN_SYNC_FUNCTION_URL }}
+        run: |
+          flutter build apk --release \
+            --dart-define=SUPABASE_URL="${SUPABASE_URL}" \
+            --dart-define=SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY}" \
+            --dart-define=RAWG_API_KEY="${RAWG_API_KEY}" \
+            --dart-define=PSN_SYNC_FUNCTION_URL="${PSN_SYNC_FUNCTION_URL}"
+
+      - name: Upload Release APK artifact
+        if: steps.release_signing.outputs.enabled == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ps-tracker-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30

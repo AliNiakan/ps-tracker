@@ -1,0 +1,93 @@
+name: Flutter Web Build & Deploy
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  build-web:
+    name: Analyze, Test & Build Web
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Ensure Web fallback icons
+        run: |
+          flutter create --platforms=web --org com.aliniakan --project-name ps_tracker /tmp/ps_web_scaffold
+          mkdir -p web/icons
+          cp -rn /tmp/ps_web_scaffold/web/icons/* web/icons/ || true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run static analysis
+        run: flutter analyze
+
+      - name: Run automated tests
+        run: flutter test --reporter expanded
+
+      - name: Build Flutter Web
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL || secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY || secrets.SUPABASE_ANON_KEY }}
+          RAWG_API_KEY: ${{ vars.RAWG_API_KEY || secrets.RAWG_API_KEY }}
+          PSN_SYNC_FUNCTION_URL: ${{ vars.PSN_SYNC_FUNCTION_URL || secrets.PSN_SYNC_FUNCTION_URL }}
+        run: |
+          REPO_NAME="${{ github.event.repository.name }}"
+          BASE_HREF="/${REPO_NAME}/"
+          if [ -n "${{ vars.WEB_BASE_HREF }}" ]; then
+            BASE_HREF="${{ vars.WEB_BASE_HREF }}"
+          fi
+          flutter build web --release \
+            --base-href "$BASE_HREF" \
+            --dart-define=SUPABASE_URL="${SUPABASE_URL}" \
+            --dart-define=SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY}" \
+            --dart-define=RAWG_API_KEY="${RAWG_API_KEY}" \
+            --dart-define=PSN_SYNC_FUNCTION_URL="${PSN_SYNC_FUNCTION_URL}"
+
+      - name: Upload Web build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ps-tracker-web-build
+          path: build/web
+          retention-days: 30
+
+      - name: Upload GitHub Pages artifact
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  deploy-pages:
+    name: Deploy to GitHub Pages
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+    needs: build-web
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v4

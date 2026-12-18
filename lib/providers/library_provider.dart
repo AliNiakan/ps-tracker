@@ -1,0 +1,932 @@
+import 'package:equatable/equatable.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
+import '../features/auth/auth_controller.dart';
+import '../models/game.dart';
+import '../models/lists.dart';
+import '../models/review.dart';
+import '../models/user_game.dart';
+import '../services/export_import_service.dart';
+import '../services/local_cache_service.dart';
+import '../services/supabase_service.dart';
+
+class LibraryState extends Equatable {
+  const LibraryState({
+    this.isLoading = false,
+    this.games = const [],
+    this.reviews = const [],
+    this.tierOrder = const {},
+    this.anticipated = const [],
+    this.wantToPlay = const [],
+    this.replayList = const [],
+    this.gotyList = const [],
+    this.goals = const [],
+    this.journal = const [],
+    this.featuredTrophies = const [],
+    this.errorMessage,
+  });
+
+  final bool isLoading;
+  final List<UserGame> games;
+  final List<GameReview> reviews;
+  final Map<String, int> tierOrder; // gameId -> rank_position
+  final List<AnticipatedGame> anticipated;
+  final List<WantToPlayItem> wantToPlay;
+  final List<ReplayItem> replayList;
+  final List<GameOfTheYear> gotyList;
+  final List<GamingGoal> goals;
+  final List<GamingJournalEntry> journal;
+  final List<FeaturedTrophy> featuredTrophies;
+  final String? errorMessage;
+
+  List<UserGame> gamesForTier(TierRank tier) {
+    final list = games.where((g) => g.tier == tier).toList();
+    list.sort((a, b) {
+      final posA = tierOrder[a.gameId] ?? 9999;
+      final posB = tierOrder[b.gameId] ?? 9999;
+      if (posA != posB) return posA.compareTo(posB);
+      return a.game.title.compareTo(b.game.title);
+    });
+    return list;
+  }
+
+  int get completedCount => games
+      .where((g) =>
+          g.status == GameStatus.completed || g.status == GameStatus.platinumed)
+      .length;
+
+  int get platinumGameCount => games
+      .where((g) =>
+          g.status == GameStatus.platinumed || g.earnedPlatinum > 0)
+      .length;
+
+  double? get averageRating {
+    final rated = games.where((g) => g.numericRating != null).toList();
+    if (rated.isEmpty) return null;
+    final sum = rated.fold<double>(0, (acc, g) => acc + g.numericRating!);
+    return sum / rated.length;
+  }
+
+  LibraryState copyWith({
+    bool? isLoading,
+    List<UserGame>? games,
+    List<GameReview>? reviews,
+    Map<String, int>? tierOrder,
+    List<AnticipatedGame>? anticipated,
+    List<WantToPlayItem>? wantToPlay,
+    List<ReplayItem>? replayList,
+    List<GameOfTheYear>? gotyList,
+    List<GamingGoal>? goals,
+    List<GamingJournalEntry>? journal,
+    List<FeaturedTrophy>? featuredTrophies,
+    String? errorMessage,
+    bool clearError = false,
+  }) {
+    return LibraryState(
+      isLoading: isLoading ?? this.isLoading,
+      games: games ?? this.games,
+      reviews: reviews ?? this.reviews,
+      tierOrder: tierOrder ?? this.tierOrder,
+      anticipated: anticipated ?? this.anticipated,
+      wantToPlay: wantToPlay ?? this.wantToPlay,
+      replayList: replayList ?? this.replayList,
+      gotyList: gotyList ?? this.gotyList,
+      goals: goals ?? this.goals,
+      journal: journal ?? this.journal,
+      featuredTrophies: featuredTrophies ?? this.featuredTrophies,
+      errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+        isLoading,
+        games,
+        reviews,
+        tierOrder,
+        anticipated,
+        wantToPlay,
+        replayList,
+        gotyList,
+        goals,
+        journal,
+        featuredTrophies,
+        errorMessage,
+      ];
+}
+
+class LibraryController extends StateNotifier<LibraryState> {
+  LibraryController(this._auth) : super(const LibraryState(isLoading: true)) {
+    if (_auth.isSignedIn) {
+      load();
+    } else {
+      state = const LibraryState();
+    }
+  }
+
+  final AuthState _auth;
+  final _cache = LocalCacheService.instance;
+  static const _uuid = Uuid();
+
+  String get _uid => _auth.userId ?? AuthController.localPreviewUserId;
+  String get _cacheKey => 'library_bundle_$_uid';
+
+  Future<void> load() async {
+    state = state.copyWith(isLoading: true, clearError: true);
+    await _loadFromCache();
+
+    final client = SupabaseService.instance.client;
+    if (client != null && _auth.isAuthenticated) {
+      try {
+        final results = await Future.wait([
+          client.from('user_games').select('*, games(*)').eq('user_id', _uid).order('updated_at', ascending: false),
+          client.from('game_reviews').select('*, games(*)').eq('user_id', _uid).order('reviewed_at', ascending: false),
+          client.from('game_rankings').select().eq('user_id', _uid),
+          client.from('anticipated_games').select().eq('user_id', _uid).order('priority', ascending: false),
+          client.from('want_to_play').select('*, games(*)').eq('user_id', _uid).order('priority', ascending: false),
+          client.from('replay_list').select('*, games(*)').eq('user_id', _uid).order('sort_order'),
+          client.from('game_of_the_year').select('*, games(*)').eq('user_id', _uid).order('year', ascending: false),
+          client.from('gaming_goals').select().eq('user_id', _uid).order('created_at', ascending: false),
+          client.from('gaming_journal').select().eq('user_id', _uid).order('entry_date', ascending: false),
+          client.from('featured_trophies').select().eq('user_id', _uid).order('display_order'),
+        ]);
+
+        final tierMap = <String, int>{};
+        for (final row in (results[2] as List<dynamic>)) {
+          final m = row as Map<String, dynamic>;
+          final gid = m['game_id']?.toString();
+          if (gid != null) {
+            tierMap[gid] = (m['rank_position'] as num?)?.toInt() ?? 0;
+          }
+        }
+
+        state = LibraryState(
+          isLoading: false,
+          games: (results[0] as List<dynamic>)
+              .map((e) => UserGame.fromJson(e as Map<String, dynamic>))
+              .toList(),
+          reviews: (results[1] as List<dynamic>)
+              .map((e) => GameReview.fromJson(e as Map<String, dynamic>))
+              .toList(),
+          tierOrder: tierMap,
+          anticipated: (results[3] as List<dynamic>)
+              .map((e) => AnticipatedGame.fromJson(e as Map<String, dynamic>))
+              .toList(),
+          wantToPlay: (results[4] as List<dynamic>)
+              .map((e) => WantToPlayItem.fromJson(e as Map<String, dynamic>))
+              .toList(),
+          replayList: (results[5] as List<dynamic>)
+              .map((e) => ReplayItem.fromJson(e as Map<String, dynamic>))
+              .toList(),
+          gotyList: (results[6] as List<dynamic>)
+              .map((e) => GameOfTheYear.fromJson(e as Map<String, dynamic>))
+              .toList(),
+          goals: (results[7] as List<dynamic>)
+              .map((e) => GamingGoal.fromJson(e as Map<String, dynamic>))
+              .toList(),
+          journal: (results[8] as List<dynamic>)
+              .map((e) => GamingJournalEntry.fromJson(e as Map<String, dynamic>))
+              .toList(),
+          featuredTrophies: (results[9] as List<dynamic>)
+              .map((e) => FeaturedTrophy.fromJson(e as Map<String, dynamic>))
+              .toList(),
+        );
+        await _persistCache();
+        return;
+      } catch (e) {
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage: 'Using cached library (sync error: $e)',
+        );
+        return;
+      }
+    }
+
+    state = state.copyWith(isLoading: false);
+  }
+
+  Future<void> _loadFromCache() async {
+    final cached = await _cache.readJson(_cacheKey);
+    if (cached is! Map<String, dynamic>) return;
+
+    List<T> decodeList<T>(String key, T Function(Map<String, dynamic>) parse) {
+      final raw = cached[key];
+      if (raw is! List) return <T>[];
+      return raw
+          .whereType<Map<String, dynamic>>()
+          .map(parse)
+          .toList();
+    }
+
+    final rawOrder = cached['tier_order'];
+    final tierOrder = <String, int>{};
+    if (rawOrder is Map) {
+      for (final entry in rawOrder.entries) {
+        final v = entry.value;
+        if (v is num) tierOrder[entry.key.toString()] = v.toInt();
+      }
+    }
+
+    state = state.copyWith(
+      games: decodeList('games', (m) {
+        final g = m['game'] is Map<String, dynamic>
+            ? Game.fromJson(m['game'] as Map<String, dynamic>)
+            : null;
+        return UserGame.fromJson(m, game: g);
+      }),
+      reviews: decodeList('reviews', GameReview.fromJson),
+      tierOrder: tierOrder,
+      anticipated: decodeList('anticipated', AnticipatedGame.fromJson),
+      wantToPlay: decodeList('want_to_play', (m) {
+        final g = m['game'] is Map<String, dynamic>
+            ? Game.fromJson(m['game'] as Map<String, dynamic>)
+            : null;
+        return WantToPlayItem.fromJson(m, game: g);
+      }),
+      replayList: decodeList('replay_list', (m) {
+        final g = m['game'] is Map<String, dynamic>
+            ? Game.fromJson(m['game'] as Map<String, dynamic>)
+            : null;
+        return ReplayItem.fromJson(m, game: g);
+      }),
+      gotyList: decodeList('goty', (m) {
+        final g = m['game'] is Map<String, dynamic>
+            ? Game.fromJson(m['game'] as Map<String, dynamic>)
+            : null;
+        return GameOfTheYear.fromJson(m, game: g);
+      }),
+      goals: decodeList('goals', GamingGoal.fromJson),
+      journal: decodeList('journal', GamingJournalEntry.fromJson),
+      featuredTrophies: decodeList('featured_trophies', FeaturedTrophy.fromJson),
+    );
+  }
+
+  Future<void> _persistCache() async {
+    await _cache.writeJson(_cacheKey, {
+      'games': state.games
+          .map((e) => {...e.toJson(), 'game': e.game.toJson()})
+          .toList(),
+      'reviews': state.reviews.map((e) => e.toJson()).toList(),
+      'tier_order': state.tierOrder,
+      'anticipated': state.anticipated.map((e) => e.toJson()).toList(),
+      'want_to_play': state.wantToPlay
+          .map((e) => {...e.toJson(), 'game': e.game.toJson()})
+          .toList(),
+      'replay_list': state.replayList
+          .map((e) => {...e.toJson(), 'game': e.game.toJson()})
+          .toList(),
+      'goty': state.gotyList
+          .map((e) => {...e.toJson(), 'game': e.game.toJson()})
+          .toList(),
+      'goals': state.goals.map((e) => e.toJson()).toList(),
+      'journal': state.journal.map((e) => e.toJson()).toList(),
+      'featured_trophies': state.featuredTrophies.map((e) => e.toJson()).toList(),
+    });
+  }
+
+  Future<Game> _ensureCloudGame(Game game) async {
+    final client = SupabaseService.instance.client;
+    if (client == null || !_auth.isAuthenticated) return game;
+
+    final isUuid = RegExp(
+      r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+    ).hasMatch(game.id);
+
+    final payload = {
+      if (isUuid) 'id': game.id,
+      'slug': game.slug,
+      'title': game.title,
+      'cover_url': game.coverUrl,
+      'backdrop_url': game.backdropUrl,
+      'release_date': game.releaseDate?.toIso8601String().split('T').first,
+      'platforms': game.platforms,
+      'genres': game.genres,
+      'developer': game.developer,
+      'publisher': game.publisher,
+      'summary': game.summary,
+      'source': game.source,
+      'external_id': game.externalId ?? game.id,
+      'psn_np_comm_id': game.psnNpCommId,
+      'metacritic_score': game.metacriticScore,
+    };
+
+    final inserted = await client
+        .from('games')
+        .upsert(payload, onConflict: 'source,external_id')
+        .select()
+        .single();
+    return Game.fromJson(inserted);
+  }
+
+  Future<UserGame> addOrUpdateGame({
+    required Game game,
+    GameStatus status = GameStatus.backlog,
+    String platform = 'PS5',
+    double? numericRating,
+    bool clearRating = false,
+    TierRank? tier,
+    bool clearTier = false,
+    int? playtimeMinutes,
+    String? notes,
+  }) async {
+    final syncedGame = await _ensureCloudGame(game);
+    final existingIdx = state.games.indexWhere(
+      (g) => g.gameId == syncedGame.id || g.game.title.toLowerCase() == syncedGame.title.toLowerCase(),
+    );
+
+    final updatedItem = existingIdx >= 0
+        ? state.games[existingIdx].copyWith(
+            game: syncedGame,
+            gameId: syncedGame.id,
+            status: status,
+            platform: platform,
+            numericRating: numericRating,
+            clearRating: clearRating,
+            tier: tier,
+            clearTier: clearTier,
+            playtimeMinutes: playtimeMinutes,
+            notes: notes,
+            updatedAt: DateTime.now(),
+          )
+        : UserGame(
+            id: _uuid.v4(),
+            userId: _uid,
+            gameId: syncedGame.id,
+            game: syncedGame,
+            status: status,
+            platform: platform,
+            numericRating: numericRating,
+            tier: tier,
+            playtimeMinutes: playtimeMinutes,
+            notes: notes ?? '',
+            updatedAt: DateTime.now(),
+          );
+
+    final nextList = [...state.games];
+    if (existingIdx >= 0) {
+      nextList[existingIdx] = updatedItem;
+    } else {
+      nextList.insert(0, updatedItem);
+    }
+
+    state = state.copyWith(games: nextList);
+    await _persistCache();
+
+    final client = SupabaseService.instance.client;
+    if (client != null && _auth.isAuthenticated) {
+      await client.from('user_games').upsert(
+            updatedItem.toJson(),
+            onConflict: 'user_id,game_id',
+          );
+
+      if (tier != null) {
+        await client.from('game_rankings').upsert(
+          {
+            'user_id': _uid,
+            'game_id': syncedGame.id,
+            'tier': tier.value,
+            'rank_position': state.tierOrder[syncedGame.id] ?? 0,
+          },
+          onConflict: 'user_id,game_id',
+        );
+      }
+
+      if (existingIdx < 0 && status == GameStatus.playing) {
+        await _logActivity('started_game', syncedGame.id, 'Started playing ${syncedGame.title}');
+      } else if (status == GameStatus.completed &&
+          (existingIdx < 0 || state.games[existingIdx].status != GameStatus.completed)) {
+        await _logActivity('completed_game', syncedGame.id, 'Completed ${syncedGame.title}');
+      } else if (status == GameStatus.platinumed &&
+          (existingIdx < 0 || state.games[existingIdx].status != GameStatus.platinumed)) {
+        await _logActivity('earned_platinum', syncedGame.id, 'Earned Platinum in ${syncedGame.title}');
+      } else if (numericRating != null &&
+          (existingIdx < 0 || state.games[existingIdx].numericRating != numericRating)) {
+        await _logActivity(
+          'rated_game',
+          syncedGame.id,
+          'Rated ${syncedGame.title} ${numericRating.toStringAsFixed(1)}/10',
+        );
+      }
+    }
+
+    return updatedItem;
+  }
+
+  Future<void> removeGame(String userGameId, String gameId) async {
+    state = state.copyWith(
+      games: state.games.where((g) => g.id != userGameId).toList(),
+    );
+    await _persistCache();
+    final client = SupabaseService.instance.client;
+    if (client != null && _auth.isAuthenticated) {
+      await client.from('user_games').delete().eq('id', userGameId);
+      await client
+          .from('game_rankings')
+          .delete()
+          .eq('user_id', _uid)
+          .eq('game_id', gameId);
+    }
+  }
+
+  Future<void> assignTier({
+    required UserGame userGame,
+    required TierRank targetTier,
+    int targetPosition = 0,
+  }) async {
+    final nextOrder = Map<String, int>.from(state.tierOrder);
+    final existingInTier = state.gamesForTier(targetTier)
+        .where((g) => g.gameId != userGame.gameId)
+        .toList();
+
+    final clampedPos = targetPosition.clamp(0, existingInTier.length);
+    final reordered = [...existingInTier];
+    reordered.insert(clampedPos, userGame.copyWith(tier: targetTier));
+
+    for (var i = 0; i < reordered.length; i++) {
+      nextOrder[reordered[i].gameId] = i;
+    }
+
+    final nextGames = state.games
+        .map((g) => g.gameId == userGame.gameId ? g.copyWith(tier: targetTier) : g)
+        .toList();
+
+    state = state.copyWith(games: nextGames, tierOrder: nextOrder);
+    await _persistCache();
+
+    final client = SupabaseService.instance.client;
+    if (client != null && _auth.isAuthenticated) {
+      await client
+          .from('user_games')
+          .update({'tier': targetTier.value})
+          .eq('user_id', _uid)
+          .eq('game_id', userGame.gameId);
+
+      for (var i = 0; i < reordered.length; i++) {
+        await client.from('game_rankings').upsert(
+          {
+            'user_id': _uid,
+            'game_id': reordered[i].gameId,
+            'tier': targetTier.value,
+            'rank_position': i,
+          },
+          onConflict: 'user_id,game_id',
+        );
+      }
+    }
+  }
+
+  Future<void> saveReview({
+    required Game game,
+    required String title,
+    required String body,
+    double? numericRating,
+    TierRank? tier,
+    bool hasSpoilers = false,
+  }) async {
+    final syncedGame = await _ensureCloudGame(game);
+    final existingIdx = state.reviews.indexWhere((r) => r.gameId == syncedGame.id);
+    final review = GameReview(
+      id: existingIdx >= 0 ? state.reviews[existingIdx].id : _uuid.v4(),
+      userId: _uid,
+      gameId: syncedGame.id,
+      numericRating: numericRating,
+      tier: tier,
+      title: title.trim(),
+      body: body.trim(),
+      hasSpoilers: hasSpoilers,
+      reviewedAt: DateTime.now(),
+      game: syncedGame,
+    );
+
+    final next = [...state.reviews];
+    if (existingIdx >= 0) {
+      next[existingIdx] = review;
+    } else {
+      next.insert(0, review);
+    }
+    state = state.copyWith(reviews: next);
+    await _persistCache();
+
+    final client = SupabaseService.instance.client;
+    if (client != null && _auth.isAuthenticated) {
+      await client.from('game_reviews').upsert(
+            review.toJson(),
+            onConflict: 'user_id,game_id',
+          );
+      await _logActivity(
+        'published_review',
+        syncedGame.id,
+        'Reviewed ${syncedGame.title}: "${review.title}"',
+      );
+    }
+  }
+
+  Future<void> deleteReview(String reviewId) async {
+    state = state.copyWith(
+      reviews: state.reviews.where((r) => r.id != reviewId).toList(),
+    );
+    await _persistCache();
+    final client = SupabaseService.instance.client;
+    if (client != null && _auth.isAuthenticated) {
+      await client.from('game_reviews').delete().eq('id', reviewId);
+    }
+  }
+
+  // Can't Wait For
+  Future<void> addAnticipatedGame({
+    required String title,
+    String? gameId,
+    String? coverUrl,
+    DateTime? expectedReleaseDate,
+    String? releaseWindowLabel,
+    String platform = 'PS5',
+    int priority = 3,
+    String notes = '',
+  }) async {
+    final item = AnticipatedGame(
+      id: _uuid.v4(),
+      userId: _uid,
+      gameId: gameId,
+      title: title.trim(),
+      coverUrl: coverUrl?.trim().isEmpty == true ? null : coverUrl?.trim(),
+      expectedReleaseDate: expectedReleaseDate,
+      releaseWindowLabel: releaseWindowLabel,
+      platform: platform,
+      priority: priority,
+      notes: notes.trim(),
+    );
+    state = state.copyWith(anticipated: [item, ...state.anticipated]);
+    await _persistCache();
+    final client = SupabaseService.instance.client;
+    if (client != null && _auth.isAuthenticated) {
+      await client.from('anticipated_games').insert(item.toJson());
+    }
+  }
+
+  Future<void> removeAnticipatedGame(String id) async {
+    state = state.copyWith(
+      anticipated: state.anticipated.where((a) => a.id != id).toList(),
+    );
+    await _persistCache();
+    final client = SupabaseService.instance.client;
+    if (client != null && _auth.isAuthenticated) {
+      await client.from('anticipated_games').delete().eq('id', id);
+    }
+  }
+
+  Future<void> moveAnticipatedToLibrary(AnticipatedGame item) async {
+    final game = Game(
+      id: item.gameId ?? _uuid.v4(),
+      title: item.title,
+      coverUrl: item.coverUrl,
+      releaseDate: item.expectedReleaseDate,
+      platforms: [item.platform],
+    );
+    await addOrUpdateGame(
+      game: game,
+      status: GameStatus.backlog,
+      platform: item.platform,
+      notes: item.notes,
+    );
+    await removeAnticipatedGame(item.id);
+  }
+
+  // Want to Play
+  Future<void> addWantToPlay({
+    required Game game,
+    String platform = 'PS5',
+    int priority = 3,
+    String notes = '',
+  }) async {
+    final synced = await _ensureCloudGame(game);
+    final item = WantToPlayItem(
+      id: _uuid.v4(),
+      userId: _uid,
+      gameId: synced.id,
+      game: synced,
+      platform: platform,
+      priority: priority,
+      notes: notes.trim(),
+    );
+    final filtered = state.wantToPlay.where((w) => w.gameId != synced.id).toList();
+    state = state.copyWith(wantToPlay: [item, ...filtered]);
+    await _persistCache();
+
+    final client = SupabaseService.instance.client;
+    if (client != null && _auth.isAuthenticated) {
+      await client
+          .from('want_to_play')
+          .upsert(item.toJson(), onConflict: 'user_id,game_id');
+    }
+  }
+
+  Future<void> removeWantToPlay(String id) async {
+    state = state.copyWith(
+      wantToPlay: state.wantToPlay.where((w) => w.id != id).toList(),
+    );
+    await _persistCache();
+    final client = SupabaseService.instance.client;
+    if (client != null && _auth.isAuthenticated) {
+      await client.from('want_to_play').delete().eq('id', id);
+    }
+  }
+
+  Future<void> moveWantToPlayToLibrary(
+    WantToPlayItem item, {
+    GameStatus targetStatus = GameStatus.playing,
+  }) async {
+    await addOrUpdateGame(
+      game: item.game,
+      status: targetStatus,
+      platform: item.platform,
+      notes: item.notes,
+    );
+    await removeWantToPlay(item.id);
+  }
+
+  // Replay List
+  Future<void> addReplayItem({
+    required Game game,
+    String reason = '',
+    DateTime? targetDate,
+  }) async {
+    final synced = await _ensureCloudGame(game);
+    final item = ReplayItem(
+      id: _uuid.v4(),
+      userId: _uid,
+      gameId: synced.id,
+      game: synced,
+      sortOrder: state.replayList.length,
+      reason: reason.trim(),
+      targetDate: targetDate,
+    );
+    final filtered = state.replayList.where((r) => r.gameId != synced.id).toList();
+    state = state.copyWith(replayList: [...filtered, item]);
+    await _persistCache();
+    final client = SupabaseService.instance.client;
+    if (client != null && _auth.isAuthenticated) {
+      await client
+          .from('replay_list')
+          .upsert(item.toJson(), onConflict: 'user_id,game_id');
+    }
+  }
+
+  Future<void> removeReplayItem(String id) async {
+    state = state.copyWith(
+      replayList: state.replayList.where((r) => r.id != id).toList(),
+    );
+    await _persistCache();
+    final client = SupabaseService.instance.client;
+    if (client != null && _auth.isAuthenticated) {
+      await client.from('replay_list').delete().eq('id', id);
+    }
+  }
+
+  // GOTY
+  Future<void> setGoty({
+    required int year,
+    required Game game,
+    String notes = '',
+  }) async {
+    final synced = await _ensureCloudGame(game);
+    final goty = GameOfTheYear(
+      id: _uuid.v4(),
+      userId: _uid,
+      year: year,
+      gameId: synced.id,
+      game: synced,
+      notes: notes.trim(),
+    );
+    final next = state.gotyList.where((g) => g.year != year).toList()
+      ..add(goty)
+      ..sort((a, b) => b.year.compareTo(a.year));
+    state = state.copyWith(gotyList: next);
+    await _persistCache();
+
+    final client = SupabaseService.instance.client;
+    if (client != null && _auth.isAuthenticated) {
+      await client
+          .from('game_of_the_year')
+          .upsert(goty.toJson(), onConflict: 'user_id,year');
+      await _logActivity('updated_goty', synced.id, 'Selected ${synced.title} as $year GOTY');
+    }
+  }
+
+  // Gaming Goals
+  Future<void> addGoal({
+    required String title,
+    required GoalType goalType,
+    required int targetValue,
+    int currentValue = 0,
+    DateTime? deadline,
+  }) async {
+    final goal = GamingGoal(
+      id: _uuid.v4(),
+      userId: _uid,
+      title: title.trim(),
+      goalType: goalType,
+      targetValue: targetValue,
+      currentValue: currentValue,
+      deadline: deadline,
+      isCompleted: currentValue >= targetValue,
+      completedAt: currentValue >= targetValue ? DateTime.now() : null,
+    );
+    state = state.copyWith(goals: [goal, ...state.goals]);
+    await _persistCache();
+    final client = SupabaseService.instance.client;
+    if (client != null && _auth.isAuthenticated) {
+      await client.from('gaming_goals').insert(goal.toJson());
+    }
+  }
+
+  Future<void> updateGoalProgress(GamingGoal goal, int newValue) async {
+    final completed = newValue >= goal.targetValue;
+    final updated = goal.copyWith(
+      currentValue: newValue.clamp(0, goal.targetValue * 10),
+      isCompleted: completed,
+      completedAt: completed ? (goal.completedAt ?? DateTime.now()) : null,
+    );
+    state = state.copyWith(
+      goals: state.goals.map((g) => g.id == goal.id ? updated : g).toList(),
+    );
+    await _persistCache();
+    final client = SupabaseService.instance.client;
+    if (client != null && _auth.isAuthenticated) {
+      await client.from('gaming_goals').update(updated.toJson()).eq('id', goal.id);
+      if (completed && !goal.isCompleted) {
+        await _logActivity('reached_goal', null, 'Achieved gaming goal: ${goal.title}');
+      }
+    }
+  }
+
+  Future<void> toggleGoalCompleted(GamingGoal goal) async {
+    final nextCompleted = !goal.isCompleted;
+    final updated = goal.copyWith(
+      isCompleted: nextCompleted,
+      currentValue: nextCompleted ? goal.targetValue : goal.currentValue,
+      completedAt: nextCompleted ? DateTime.now() : null,
+    );
+    state = state.copyWith(
+      goals: state.goals.map((g) => g.id == goal.id ? updated : g).toList(),
+    );
+    await _persistCache();
+    final client = SupabaseService.instance.client;
+    if (client != null && _auth.isAuthenticated) {
+      await client.from('gaming_goals').update(updated.toJson()).eq('id', goal.id);
+      if (nextCompleted) {
+        await _logActivity('reached_goal', null, 'Completed gaming goal: ${goal.title}');
+      }
+    }
+  }
+
+  Future<void> deleteGoal(String id) async {
+    state = state.copyWith(goals: state.goals.where((g) => g.id != id).toList());
+    await _persistCache();
+    final client = SupabaseService.instance.client;
+    if (client != null && _auth.isAuthenticated) {
+      await client.from('gaming_goals').delete().eq('id', id);
+    }
+  }
+
+  // Gaming Journal
+  Future<void> addJournalEntry({
+    required String gameTitle,
+    required String title,
+    required String content,
+    DateTime? entryDate,
+    String? gameId,
+    String? imageUrl,
+    String notes = '',
+  }) async {
+    final entry = GamingJournalEntry(
+      id: _uuid.v4(),
+      userId: _uid,
+      gameId: gameId,
+      gameTitle: gameTitle.trim(),
+      entryDate: entryDate ?? DateTime.now(),
+      title: title.trim(),
+      content: content.trim(),
+      imageUrl: imageUrl,
+      notes: notes.trim(),
+    );
+    state = state.copyWith(journal: [entry, ...state.journal]);
+    await _persistCache();
+    final client = SupabaseService.instance.client;
+    if (client != null && _auth.isAuthenticated) {
+      await client.from('gaming_journal').insert(entry.toJson());
+    }
+  }
+
+  Future<void> deleteJournalEntry(String id) async {
+    state = state.copyWith(
+      journal: state.journal.where((j) => j.id != id).toList(),
+    );
+    await _persistCache();
+    final client = SupabaseService.instance.client;
+    if (client != null && _auth.isAuthenticated) {
+      await client.from('gaming_journal').delete().eq('id', id);
+    }
+  }
+
+  // Featured Platinum / Trophy Showcase
+  Future<void> toggleFeaturedTrophy(UserGame ug) async {
+    final existingIdx = state.featuredTrophies.indexWhere(
+      (f) => f.gameId == ug.gameId || f.gameTitle == ug.game.title,
+    );
+    if (existingIdx >= 0) {
+      final targetId = state.featuredTrophies[existingIdx].id;
+      state = state.copyWith(
+        featuredTrophies:
+            state.featuredTrophies.where((f) => f.id != targetId).toList(),
+      );
+      await _persistCache();
+      final client = SupabaseService.instance.client;
+      if (client != null && _auth.isAuthenticated) {
+        await client.from('featured_trophies').delete().eq('id', targetId);
+      }
+      return;
+    }
+
+    if (state.featuredTrophies.length >= 6) return;
+
+    final featured = FeaturedTrophy(
+      id: _uuid.v4(),
+      userId: _uid,
+      gameId: ug.gameId,
+      gameTitle: ug.game.title,
+      trophyName: '${ug.game.title} Platinum',
+      trophyType: TrophyType.platinum,
+      gameCoverUrl: ug.game.coverUrl,
+      displayOrder: state.featuredTrophies.length,
+    );
+    state = state.copyWith(
+      featuredTrophies: [...state.featuredTrophies, featured],
+    );
+    await _persistCache();
+    final client = SupabaseService.instance.client;
+    if (client != null && _auth.isAuthenticated) {
+      await client.from('featured_trophies').insert(featured.toJson());
+    }
+  }
+
+  // Import validated backup without wiping cloud data
+  Future<int> importValidatedData(ImportValidationResult validated) async {
+    var importedCount = 0;
+    for (final ug in validated.newGames) {
+      await addOrUpdateGame(
+        game: ug.game,
+        status: ug.status,
+        platform: ug.platform,
+        numericRating: ug.numericRating,
+        tier: ug.tier,
+        playtimeMinutes: ug.playtimeMinutes,
+        notes: ug.notes,
+      );
+      importedCount++;
+    }
+    for (final g in validated.newGoals) {
+      if (!state.goals.any((e) => e.title.toLowerCase() == g.title.toLowerCase())) {
+        await addGoal(
+          title: g.title,
+          goalType: g.goalType,
+          targetValue: g.targetValue,
+          currentValue: g.currentValue,
+          deadline: g.deadline,
+        );
+        importedCount++;
+      }
+    }
+    for (final j in validated.newJournalEntries) {
+      if (!state.journal.any((e) => e.title == j.title && e.entryDate == j.entryDate)) {
+        await addJournalEntry(
+          gameTitle: j.gameTitle,
+          title: j.title,
+          content: j.content,
+          entryDate: j.entryDate,
+          notes: j.notes,
+        );
+        importedCount++;
+      }
+    }
+    return importedCount;
+  }
+
+  Future<void> _logActivity(String type, String? gameId, String summary) async {
+    final client = SupabaseService.instance.client;
+    if (client == null || !_auth.isAuthenticated) return;
+    try {
+      await client.from('activities').insert({
+        'user_id': _uid,
+        'activity_type': type,
+        'game_id': gameId,
+        'summary': summary,
+      });
+    } catch (_) {}
+  }
+}
+
+final libraryProvider =
+    StateNotifierProvider<LibraryController, LibraryState>((ref) {
+  final auth = ref.watch(authControllerProvider);
+  return LibraryController(auth);
+});
