@@ -139,7 +139,12 @@ class LibraryController extends StateNotifier<LibraryState> {
     if (client != null && _auth.isAuthenticated) {
       try {
         final results = await Future.wait([
-          client.from('user_games').select('*, games(*)').eq('user_id', _uid).order('updated_at', ascending: false),
+          client
+              .from('user_games')
+              .select('*, games(*)')
+              .eq('user_id', _uid)
+              .order('last_played_at', ascending: false, nullsFirst: false)
+              .order('updated_at', ascending: false),
           client.from('game_reviews').select('*, games(*)').eq('user_id', _uid).order('reviewed_at', ascending: false),
           client.from('game_rankings').select().eq('user_id', _uid),
           client.from('anticipated_games').select().eq('user_id', _uid).order('priority', ascending: false),

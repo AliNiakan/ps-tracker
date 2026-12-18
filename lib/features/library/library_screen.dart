@@ -15,7 +15,7 @@ import '../../models/user_game.dart';
 import '../../providers/library_provider.dart';
 
 enum LibrarySort {
-  recentlyUpdated('Recently Updated'),
+  recentlyPlayed('Recently Played'),
   highestRated('Highest Rated'),
   titleAsc('Title A–Z'),
   trophyProgress('Trophy Progress');
@@ -35,7 +35,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   final _searchCtrl = TextEditingController();
   GameStatus? _statusFilter;
   String? _platformFilter;
-  LibrarySort _sort = LibrarySort.recentlyUpdated;
+  LibrarySort _sort = LibrarySort.recentlyPlayed;
 
   @override
   void dispose() {
@@ -53,9 +53,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     }).toList();
 
     switch (_sort) {
-      case LibrarySort.recentlyUpdated:
-        filtered.sort((a, b) => (b.updatedAt ?? DateTime(1990))
-            .compareTo(a.updatedAt ?? DateTime(1990)));
+      case LibrarySort.recentlyPlayed:
+        filtered.sort((a, b) {
+          final da = a.lastPlayedAt ?? a.updatedAt ?? DateTime(1990);
+          final db = b.lastPlayedAt ?? b.updatedAt ?? DateTime(1990);
+          return db.compareTo(da);
+        });
       case LibrarySort.highestRated:
         filtered.sort((a, b) =>
             (b.numericRating ?? -1).compareTo(a.numericRating ?? -1));

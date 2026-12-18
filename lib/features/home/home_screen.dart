@@ -28,10 +28,17 @@ class HomeScreen extends ConsumerWidget {
 
     final profile = profileState.profile;
     final psn = profileState.psnAccount;
-    final currentlyPlaying = libraryState.games
+    final recentlyPlayed = [...libraryState.games]..sort((a, b) {
+        final da = a.lastPlayedAt ?? a.updatedAt ?? DateTime(1990);
+        final db = b.lastPlayedAt ?? b.updatedAt ?? DateTime(1990);
+        return db.compareTo(da);
+      });
+    final currentlyPlaying = recentlyPlayed
         .where((g) =>
             g.status == GameStatus.playing || g.status == GameStatus.replaying)
         .toList();
+    final homeShowcaseGames =
+        currentlyPlaying.isNotEmpty ? currentlyPlaying : recentlyPlayed.take(10).toList();
     final activeGoals =
         libraryState.goals.where((g) => !g.isCompleted).take(3).toList();
     final nearCompletion =
@@ -307,12 +314,14 @@ class HomeScreen extends ConsumerWidget {
                     const SizedBox(height: AppSpacing.lg),
                   ],
 
-                  // Currently Playing
+                  // Currently Playing / Recently Played
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'Currently Playing',
+                        currentlyPlaying.isNotEmpty
+                            ? 'Currently Playing'
+                            : 'Recently Played',
                         style: Theme.of(context).textTheme.headlineSmall,
                       ),
                       TextButton(
@@ -324,7 +333,7 @@ class HomeScreen extends ConsumerWidget {
                   const SizedBox(height: AppSpacing.sm),
                   if (libraryState.isLoading && libraryState.games.isEmpty)
                     const PsGridSkeleton(itemCount: 4)
-                  else if (currentlyPlaying.isEmpty)
+                  else if (homeShowcaseGames.isEmpty)
                     PsEmptyState(
                       icon: Icons.sports_esports_outlined,
                       title: 'No active games yet',
@@ -335,13 +344,13 @@ class HomeScreen extends ConsumerWidget {
                     )
                   else
                     SizedBox(
-                      height: 230,
+                      height: 244,
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
-                        itemCount: currentlyPlaying.length,
+                        itemCount: homeShowcaseGames.length,
                         separatorBuilder: (_, __) => const SizedBox(width: 12),
                         itemBuilder: (context, index) {
-                          final ug = currentlyPlaying[index];
+                          final ug = homeShowcaseGames[index];
                           return SizedBox(
                             width: 148,
                             child: PsCard(

@@ -1,5 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../config/app_config.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 
@@ -23,13 +25,29 @@ class GameCoverImage extends StatelessWidget {
   final double borderRadius;
   final BoxFit fit;
 
+  String? _resolveDisplayUrl(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return null;
+    final httpsUrl = raw.trim().replaceFirst(RegExp(r'^http://', caseSensitive: false), 'https://');
+    if (kIsWeb && AppConfig.isSupabaseConfigured) {
+      final lower = httpsUrl.toLowerCase();
+      final needsProxy = lower.contains('playstation.net') ||
+          lower.contains('playstation.com') ||
+          lower.contains('igdb.com');
+      if (needsProxy) {
+        return '${AppConfig.supabaseUrl}/functions/v1/image-proxy?url=${Uri.encodeComponent(httpsUrl)}';
+      }
+    }
+    return httpsUrl;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final resolvedUrl = _resolveDisplayUrl(coverUrl);
     final child = ClipRRect(
       borderRadius: BorderRadius.circular(borderRadius),
-      child: coverUrl != null && coverUrl!.trim().isNotEmpty
+      child: resolvedUrl != null
           ? CachedNetworkImage(
-              imageUrl: coverUrl!,
+              imageUrl: resolvedUrl,
               fit: fit,
               placeholder: (_, __) => _FallbackCover(title: title),
               errorWidget: (_, __, ___) => _FallbackCover(title: title),

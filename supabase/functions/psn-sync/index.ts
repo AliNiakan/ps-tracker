@@ -51,6 +51,47 @@ async function getServiceAuthTokens(): Promise<{ accessToken: string } | null> {
   return { accessToken: auth.accessToken };
 }
 
+function cleanTitleForSearch(title: string): string {
+  return title
+    .replace(/[™®©]/g, "")
+    .replace(/\s*\([^)]*\)\s*/g, " ")
+    .replace(/\s*[-–:]\s*(Trophies|PS4|PS5|Digital|Standard|Deluxe|Edition).*$/i, "")
+    .trim();
+}
+
+async function fetchPosterFromWikipedia(title: string): Promise<string | null> {
+  try {
+    const cleaned = cleanTitleForSearch(title);
+    if (!cleaned) return null;
+    const searchUrl =
+      `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(`${cleaned} video game`)}&format=json&srlimit=1`;
+    const searchRes = await fetch(searchUrl, {
+      headers: { "User-Agent": "PS-Tracker/1.0" },
+      signal: AbortSignal.timeout(3500),
+    });
+    if (!searchRes.ok) return null;
+    const searchJson = await searchRes.json();
+    const pageTitle = searchJson?.query?.search?.[0]?.title as string | undefined;
+    if (!pageTitle) return null;
+
+    const summaryRes = await fetch(
+      `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(pageTitle)}`,
+      {
+        headers: { "User-Agent": "PS-Tracker/1.0" },
+        signal: AbortSignal.timeout(3500),
+      },
+    );
+    if (!summaryRes.ok) return null;
+    const summaryJson = await summaryRes.json();
+    const img = (summaryJson?.thumbnail?.source ?? summaryJson?.originalimage?.source) as string | undefined;
+    if (!img) return null;
+    // Prefer vertical/poster cover art over generic wide screenshots if available
+    return img.replace(/^http:\/\//i, "https://");
+  } catch {
+    return null;
+  }
+}
+
 async function syncGamesForTarget(
   dbClient: ReturnType<typeof createClient>,
   authorization: { accessToken: string },
@@ -64,38 +105,68 @@ async function syncGamesForTarget(
     warnings.push("PlayStation returned 0 trophy titles (check PSN Gaming History / Trophy privacy settings).");
     return 0;
   }
+
   const playtimeMap = new Map<string, number>();
+  const playedCoverMap = new Map<string, string>();
+  const playedDateMap = new Map<string, string>();
   try {
     const playedGamesRes = await getUserPlayedGames(authorization, psnTargetAccountId, { limit: 100 });
     for (const pg of playedGamesRes.titles ?? []) {
+      const key = pg.name?.toLowerCase();
+      if (!key) continue;
       const mins = parseIsoDurationMinutes(pg.playDuration);
-      if (pg.name && mins !== null) {
-        playtimeMap.set(pg.name.toLowerCase(), mins);
+      if (mins !== null) playtimeMap.set(key, mins);
+      if (pg.imageUrl) {
+        playedCoverMap.set(key, pg.imageUrl.replace(/^http:\/\//i, "https://"));
+      }
+      if (pg.lastPlayedDateTime) {
+        playedDateMap.set(key, pg.lastPlayedDateTime);
       }
     }
   } catch {
     warnings.push("Playtime data is restricted or unavailable for this PSN account.");
   }
 
+  const titles = titlesRes.trophyTitles ?? [];
+  // Fetch vertical poster covers from Wikipedia for the top 18 most recently played games in parallel
+  const posterMap = new Map<string, string>();
+  const topForPosters = titles.slice(0, 18);
+  await Promise.all(
+    topForPosters.map(async (t) => {
+      const name = t.trophyTitleName ?? "";
+      if (!name) return;
+      const poster = await fetchPosterFromWikipedia(name);
+      if (poster) posterMap.set(t.npCommunicationId, poster);
+    }),
+  );
+
   let syncedGames = 0;
-  for (const title of titlesRes.trophyTitles ?? []) {
+  for (const title of titles) {
     const titleName = title.trophyTitleName ?? "Unknown Title";
+    const key = titleName.toLowerCase();
     const platform = title.trophyTitlePlatform?.split(",")[0]?.trim() || "PS5";
+    const fallbackIcon = title.trophyTitleIconUrl?.replace(/^http:\/\//i, "https://") ?? null;
+    const resolvedCover = posterMap.get(title.npCommunicationId) ?? playedCoverMap.get(key) ?? fallbackIcon;
+    const resolvedLastPlayed = playedDateMap.get(key) ?? title.lastUpdatedDateTime ?? null;
 
     const { data: existingGame } = await dbClient
       .from("games")
-      .select("id")
+      .select("id, cover_url")
       .eq("source", "psn")
       .eq("external_id", title.npCommunicationId)
       .maybeSingle();
 
     let gameId = existingGame?.id as string | undefined;
     if (gameId) {
+      const existingCover = existingGame?.cover_url as string | null;
+      const bestCover =
+        posterMap.get(title.npCommunicationId) ??
+        (existingCover && !existingCover.includes("trophy") ? existingCover : resolvedCover);
       await dbClient
         .from("games")
         .update({
           title: titleName,
-          cover_url: title.trophyTitleIconUrl ?? null,
+          cover_url: bestCover,
           platforms: title.trophyTitlePlatform?.split(",").map((p: string) => p.trim()) ?? ["PS5"],
           psn_np_comm_id: title.npCommunicationId,
         })
@@ -105,7 +176,7 @@ async function syncGamesForTarget(
         .from("games")
         .insert({
           title: titleName,
-          cover_url: title.trophyTitleIconUrl ?? null,
+          cover_url: resolvedCover,
           platforms: title.trophyTitlePlatform?.split(",").map((p: string) => p.trim()) ?? ["PS5"],
           source: "psn",
           external_id: title.npCommunicationId,
@@ -144,8 +215,8 @@ async function syncGamesForTarget(
           numeric_rating: existing?.numeric_rating ?? null,
           tier: existing?.tier ?? null,
           notes: existing?.notes ?? "",
-          playtime_minutes: playtimeMap.get(titleName.toLowerCase()) ?? null,
-          last_played_at: title.lastUpdatedDateTime ?? null,
+          playtime_minutes: playtimeMap.get(key) ?? null,
+          last_played_at: resolvedLastPlayed,
           earned_platinum: e?.platinum ?? 0,
           earned_gold: e?.gold ?? 0,
           earned_silver: e?.silver ?? 0,

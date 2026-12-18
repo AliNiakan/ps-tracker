@@ -52,7 +52,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pumpAndSettle();
 
-      expect(find.text('Currently Playing'), findsOneWidget);
+      expect(find.text('Library Games'), findsOneWidget);
+      expect(find.text('Recently Played'), findsOneWidget);
     });
   });
 }
