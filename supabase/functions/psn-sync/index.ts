@@ -172,6 +172,8 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: "Unauthorized user session" }, 401);
     }
 
+    // Use userClient (authenticated under RLS) for user-owned tables, and adminClient for server-only tables
+    const dbClient = userClient;
     const adminClient = createClient(supabaseUrl, supabaseServiceKey);
     const payload = await req.json();
     const action = String(payload?.action ?? "sync");
@@ -179,7 +181,7 @@ Deno.serve(async (req) => {
 
     // Ensure profile row exists even if user registered before SQL migrations ran
     const fallbackUsername = `player_${user.id.replaceAll("-", "").slice(0, 8)}`;
-    await adminClient.from("profiles").upsert(
+    await dbClient.from("profiles").upsert(
       {
         id: user.id,
         username: fallbackUsername,
@@ -187,18 +189,18 @@ Deno.serve(async (req) => {
       },
       { onConflict: "id", ignoreDuplicates: true },
     );
-    await adminClient.from("privacy_settings").upsert(
+    await dbClient.from("privacy_settings").upsert(
       { user_id: user.id, is_profile_public: true },
       { onConflict: "user_id", ignoreDuplicates: true },
     );
-    await adminClient.from("user_preferences").upsert(
+    await dbClient.from("user_preferences").upsert(
       { user_id: user.id },
       { onConflict: "user_id", ignoreDuplicates: true },
     );
 
     if (action === "disconnect") {
       await adminClient.from("psn_server_credentials").delete().eq("user_id", user.id);
-      await adminClient
+      await dbClient
         .from("connected_accounts")
         .delete()
         .eq("user_id", user.id)
@@ -211,7 +213,7 @@ Deno.serve(async (req) => {
     if (action === "connect_by_online_id" || action === "verify_about_me") {
       let targetOnlineId = String(payload?.onlineId ?? "").trim();
       if (!targetOnlineId) {
-        const { data: existingConn } = await adminClient
+        const { data: existingConn } = await dbClient
           .from("connected_accounts")
           .select("online_id")
           .eq("user_id", user.id)
@@ -267,7 +269,7 @@ Deno.serve(async (req) => {
 
       try {
         syncedGames = await syncGamesForTarget(
-          adminClient,
+          dbClient,
           serviceAuth,
           user.id,
           accountId,
@@ -278,7 +280,7 @@ Deno.serve(async (req) => {
         warnings.push("Game trophy list is hidden by this player's PlayStation privacy settings.");
       }
 
-      const { error: connErr } = await adminClient.from("connected_accounts").upsert(
+      const { error: connErr } = await dbClient.from("connected_accounts").upsert(
         {
           user_id: user.id,
           provider: "psn",
@@ -304,7 +306,7 @@ Deno.serve(async (req) => {
         return jsonResponse({ error: `Database save failed: ${connErr.message}` }, 500);
       }
 
-      await adminClient
+      await dbClient
         .from("profiles")
         .update({ psn_online_id: resolvedOnlineId })
         .eq("id", user.id);
@@ -454,7 +456,7 @@ Deno.serve(async (req) => {
 
     const authorization = { accessToken };
     if (usingServiceFallback) {
-      const { data: conn } = await adminClient
+      const { data: conn } = await dbClient
         .from("connected_accounts")
         .select("online_id")
         .eq("user_id", user.id)
@@ -469,7 +471,7 @@ Deno.serve(async (req) => {
       const isVerified = (prof.profile.aboutMe ?? "").toUpperCase().includes(verifyCode);
       const warnings: string[] = [];
       const syncedGames = await syncGamesForTarget(
-        adminClient,
+        dbClient,
         authorization,
         user.id,
         prof.profile.accountId,
@@ -477,7 +479,7 @@ Deno.serve(async (req) => {
         warnings,
       );
       const e = summary.earnedTrophies;
-      await adminClient.from("connected_accounts").upsert(
+      const { error: refreshErr } = await dbClient.from("connected_accounts").upsert(
         {
           user_id: user.id,
           provider: "psn",
@@ -499,6 +501,9 @@ Deno.serve(async (req) => {
         },
         { onConflict: "user_id,provider" },
       );
+      if (refreshErr) {
+        return jsonResponse({ error: `Database save failed: ${refreshErr.message}` }, 500);
+      }
       return jsonResponse({
         status: "ok",
         online_id: prof.profile.onlineId ?? conn.online_id,
@@ -530,7 +535,7 @@ Deno.serve(async (req) => {
     }
 
     const earned = summary.earnedTrophies;
-    await adminClient.from("connected_accounts").upsert(
+    const { error: meErr } = await dbClient.from("connected_accounts").upsert(
       {
         user_id: user.id,
         provider: "psn",
@@ -552,14 +557,17 @@ Deno.serve(async (req) => {
       },
       { onConflict: "user_id,provider" },
     );
+    if (meErr) {
+      return jsonResponse({ error: `Database save failed: ${meErr.message}` }, 500);
+    }
 
-    await adminClient
+    await dbClient
       .from("profiles")
       .update({ psn_online_id: onlineId })
       .eq("id", user.id);
 
     const syncedGames = await syncGamesForTarget(
-      adminClient,
+      dbClient,
       authorization,
       user.id,
       "me",
