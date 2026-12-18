@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:equatable/equatable.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 import '../../services/local_cache_service.dart';
@@ -170,9 +171,13 @@ class AuthController extends StateNotifier<AuthState> {
 
     state = state.copyWith(isLoading: true, clearError: true);
     try {
+      final redirectUrl = kIsWeb
+          ? '${Uri.base.origin}${Uri.base.path}'
+          : 'io.supabase.pstracker://login-callback';
       final res = await client.auth.signUp(
         email: email.trim(),
         password: password,
+        emailRedirectTo: redirectUrl,
         data: {
           'username': username.trim(),
           'display_name': displayName.trim(),

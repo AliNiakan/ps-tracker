@@ -217,6 +217,24 @@ class ProfileController extends StateNotifier<ProfileState> {
     }
   }
 
+  Future<PsnSyncResult> connectByOnlineId(String onlineId) async {
+    final result = await _psnService.connectByOnlineId(onlineId);
+    if (result.success) {
+      await load();
+    }
+    return result;
+  }
+
+  Future<PsnSyncResult> verifyAboutMe() async {
+    final result = await _psnService.verifyAboutMe(
+      onlineId: state.psnAccount?.onlineId,
+    );
+    if (result.success) {
+      await load();
+    }
+    return result;
+  }
+
   Future<PsnSyncResult> connectPsn({
     required String npsso,
     String? onlineIdHint,

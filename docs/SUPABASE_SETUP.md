@@ -14,27 +14,32 @@ Open **SQL Editor → New Query** in your Supabase Dashboard and paste [supabase
 
 *(Alternatively, execute the 4 individual files in `supabase/migrations/` in order: `0001_initial_schema.sql` → `0002_functions_and_triggers.sql` → `0003_rls_policies.sql` → `0004_storage_buckets.sql`.)*
 
-## 3. Configure Auth Redirect URLs
+## 3. Configure Auth Redirect URLs & Site URL
 
 In **Authentication → URL Configuration**:
-- Add your GitHub Pages URL (e.g., `https://aliniakan.github.io/ps-tracker/`) to **Redirect URLs**.
-- Add `io.supabase.pstracker://login-callback` for Android deep-link callbacks.
+- Set **Site URL** to `https://aliniakan.github.io/ps-tracker/` (include `/ps-tracker/`, not just the root domain).
+- Add these **Redirect URLs**:
+  - `https://aliniakan.github.io/ps-tracker/`
+  - `https://aliniakan.github.io/ps-tracker/**`
+  - `io.supabase.pstracker://login-callback`
+- *(Optional for quick testing)* In **Authentication → Providers → Email**, you can toggle **Confirm email** OFF if you want instant sign-up without email verification links.
 
-## 4. Deploy Edge Functions (Optional but Recommended)
+## 4. Deploy Edge Functions & Secrets
 
 Using the [Supabase CLI](https://supabase.com/docs/guides/cli):
 
 ```bash
-supabase login
-supabase link --project-ref YOUR_PROJECT_REF
-supabase functions deploy psn-sync
-supabase functions deploy game-search
+npx supabase login
+npx supabase link --project-ref YOUR_PROJECT_REF
+npx supabase functions deploy psn-sync --yes
+npx supabase functions deploy game-search --yes --no-verify-jwt
 ```
 
-To keep your free RAWG key off the Flutter client, set it as a Supabase Edge Function secret:
+Set optional server secrets so players get 1-step PSN Online ID lookup and expanded game search without needing personal API keys:
 
 ```bash
-supabase secrets set RAWG_API_KEY=your_free_rawg_key
+npx supabase secrets set PSN_SERVICE_NPSSO=your_64_char_service_npsso
+npx supabase secrets set RAWG_API_KEY=your_free_rawg_key
 ```
 
 ## 5. Configure GitHub Actions

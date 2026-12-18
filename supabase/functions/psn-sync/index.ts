@@ -1,7 +1,9 @@
 // Supabase Edge Function: psn-sync
-// Uses unofficial PlayStation Network endpoints via psn-api.
-// Secrets and tokens are stored ONLY server-side in public.psn_server_credentials.
-// Deploy: supabase functions deploy psn-sync
+// Supports:
+// 1. Smooth 1-step public PSN Online ID sync + optional About Me verification (using server PSN_SERVICE_NPSSO secret)
+// 2. Advanced personal NPSSO sync (for private PSN profiles)
+// Secrets and tokens remain strictly server-side.
+// Deploy: npx supabase functions deploy psn-sync --yes
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.47.10";
 import {
@@ -37,6 +39,108 @@ function parseIsoDurationMinutes(iso?: string): number | null {
   return hours * 60 + mins;
 }
 
+function verificationCodeForUser(userId: string): string {
+  return `PST-${userId.replaceAll("-", "").slice(0, 6).toUpperCase()}`;
+}
+
+async function getServiceAuthTokens(): Promise<{ accessToken: string } | null> {
+  const serviceNpsso = Deno.env.get("PSN_SERVICE_NPSSO")?.trim() ?? "";
+  if (serviceNpsso.length < 20) return null;
+  const accessCode = await exchangeNpssoForAccessCode(serviceNpsso);
+  const auth = await exchangeAccessCodeForAuthTokens(accessCode);
+  return { accessToken: auth.accessToken };
+}
+
+async function syncGamesForTarget(
+  adminClient: ReturnType<typeof createClient>,
+  authorization: { accessToken: string },
+  appUserId: string,
+  psnTargetAccountId: string,
+  isVerified: boolean,
+  warnings: string[],
+): Promise<number> {
+  const titlesRes = await getUserTitles(authorization, psnTargetAccountId, { limit: 100 });
+  const playtimeMap = new Map<string, number>();
+  try {
+    const playedGamesRes = await getUserPlayedGames(authorization, psnTargetAccountId, { limit: 100 });
+    for (const pg of playedGamesRes.titles ?? []) {
+      const mins = parseIsoDurationMinutes(pg.playDuration);
+      if (pg.name && mins !== null) {
+        playtimeMap.set(pg.name.toLowerCase(), mins);
+      }
+    }
+  } catch {
+    warnings.push("Playtime data is restricted or unavailable for this PSN account.");
+  }
+
+  let syncedGames = 0;
+  for (const title of titlesRes.trophyTitles ?? []) {
+    const titleName = title.trophyTitleName ?? "Unknown Title";
+    const platform = title.trophyTitlePlatform?.split(",")[0]?.trim() || "PS5";
+
+    const { data: gameRow } = await adminClient
+      .from("games")
+      .upsert(
+        {
+          title: titleName,
+          cover_url: title.trophyTitleIconUrl ?? null,
+          platforms: title.trophyTitlePlatform?.split(",").map((p: string) => p.trim()) ?? ["PS5"],
+          source: "psn",
+          external_id: title.npCommunicationId,
+          psn_np_comm_id: title.npCommunicationId,
+        },
+        { onConflict: "source,external_id" },
+      )
+      .select("id")
+      .single();
+
+    if (gameRow) {
+      const e = title.earnedTrophies;
+      const d = title.definedTrophies;
+      const status = (e?.platinum ?? 0) > 0
+        ? "platinumed"
+        : (title.progress ?? 0) === 100
+        ? "completed"
+        : "playing";
+
+      const { data: existing } = await adminClient
+        .from("user_games")
+        .select("id, status, numeric_rating, tier, notes")
+        .eq("user_id", appUserId)
+        .eq("game_id", gameRow.id)
+        .maybeSingle();
+
+      await adminClient.from("user_games").upsert(
+        {
+          user_id: appUserId,
+          game_id: gameRow.id,
+          status: existing?.status ?? status,
+          platform,
+          numeric_rating: existing?.numeric_rating ?? null,
+          tier: existing?.tier ?? null,
+          notes: existing?.notes ?? "",
+          playtime_minutes: playtimeMap.get(titleName.toLowerCase()) ?? null,
+          last_played_at: title.lastUpdatedDateTime ?? null,
+          earned_platinum: e?.platinum ?? 0,
+          earned_gold: e?.gold ?? 0,
+          earned_silver: e?.silver ?? 0,
+          earned_bronze: e?.bronze ?? 0,
+          total_platinum: d?.platinum ?? 0,
+          total_gold: d?.gold ?? 0,
+          total_silver: d?.silver ?? 0,
+          total_bronze: d?.bronze ?? 0,
+          trophy_progress: title.progress ?? 0,
+          is_psn_verified: isVerified,
+          psn_np_comm_id: title.npCommunicationId,
+        },
+        { onConflict: "user_id,game_id" },
+      );
+      syncedGames++;
+    }
+  }
+  return syncedGames;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -52,7 +156,6 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: "Missing Authorization header" }, 401);
     }
 
-    // Verify caller identity using their JWT
     const userClient = createClient(supabaseUrl, supabaseAnonKey, {
       global: { headers: { Authorization: authHeader } },
     });
@@ -68,6 +171,7 @@ Deno.serve(async (req) => {
     const adminClient = createClient(supabaseUrl, supabaseServiceKey);
     const payload = await req.json();
     const action = String(payload?.action ?? "sync");
+    const verifyCode = verificationCodeForUser(user.id);
 
     if (action === "disconnect") {
       await adminClient.from("psn_server_credentials").delete().eq("user_id", user.id);
@@ -80,8 +184,118 @@ Deno.serve(async (req) => {
       return jsonResponse({ status: "disconnected" });
     }
 
+    // 1. Smooth 1-step Public Online ID connect / verify / refresh
+    if (action === "connect_by_online_id" || action === "verify_about_me") {
+      let targetOnlineId = String(payload?.onlineId ?? "").trim();
+      if (!targetOnlineId) {
+        const { data: existingConn } = await adminClient
+          .from("connected_accounts")
+          .select("online_id")
+          .eq("user_id", user.id)
+          .eq("provider", "psn")
+          .maybeSingle();
+        targetOnlineId = existingConn?.online_id ?? "";
+      }
+
+      if (!targetOnlineId) {
+        return jsonResponse({ error: "Please enter a PlayStation Online ID." }, 400);
+      }
+
+      const serviceAuth = await getServiceAuthTokens();
+      if (!serviceAuth) {
+        return jsonResponse(
+          {
+            error:
+              "1-step Online ID lookup requires PSN_SERVICE_NPSSO to be set in Supabase Edge Function secrets, or use Advanced Personal NPSSO Sync below.",
+            code: "SERVICE_NPSSO_MISSING",
+          },
+          400,
+        );
+      }
+
+      const prof = await getProfileFromUserName(serviceAuth, targetOnlineId);
+      const accountId = prof.profile.accountId;
+      const resolvedOnlineId = prof.profile.onlineId ?? targetOnlineId;
+      const avatarUrl = prof.profile.avatarUrls?.[0]?.avatarUrl ?? null;
+      const aboutMe = prof.profile.aboutMe ?? "";
+      const isPlus = Boolean(prof.profile.plus);
+      const isVerified = aboutMe.toUpperCase().includes(verifyCode);
+
+      const warnings: string[] = [];
+      let trophyLevel = 1;
+      let trophyProgress = 0;
+      let plat = 0;
+      let gold = 0;
+      let silver = 0;
+      let bronze = 0;
+      let syncedGames = 0;
+
+      try {
+        const summary = await getUserTrophyProfileSummary(serviceAuth, accountId);
+        trophyLevel = summary.trophyLevel ?? 1;
+        trophyProgress = summary.progress ?? 0;
+        plat = summary.earnedTrophies?.platinum ?? 0;
+        gold = summary.earnedTrophies?.gold ?? 0;
+        silver = summary.earnedTrophies?.silver ?? 0;
+        bronze = summary.earnedTrophies?.bronze ?? 0;
+      } catch {
+        warnings.push("Trophy summary is private on this PSN account. Set PSN trophy privacy to Anyone to sync.");
+      }
+
+      try {
+        syncedGames = await syncGamesForTarget(
+          adminClient,
+          serviceAuth,
+          user.id,
+          accountId,
+          isVerified,
+          warnings,
+        );
+      } catch {
+        warnings.push("Game trophy list is hidden by this player's PlayStation privacy settings.");
+      }
+
+      await adminClient.from("connected_accounts").upsert(
+        {
+          user_id: user.id,
+          provider: "psn",
+          account_id: accountId,
+          online_id: resolvedOnlineId,
+          avatar_url: avatarUrl,
+          about_me: aboutMe,
+          is_plus: isPlus,
+          trophy_level: trophyLevel,
+          trophy_progress: trophyProgress,
+          platinum_count: plat,
+          gold_count: gold,
+          silver_count: silver,
+          bronze_count: bronze,
+          is_verified: isVerified,
+          sync_status: "success",
+          sync_error: warnings.length > 0 ? warnings.join(" ") : null,
+          last_synced_at: new Date().toISOString(),
+        },
+        { onConflict: "user_id,provider" },
+      );
+
+      await adminClient
+        .from("profiles")
+        .update({ psn_online_id: resolvedOnlineId })
+        .eq("id", user.id);
+
+      return jsonResponse({
+        status: "ok",
+        online_id: resolvedOnlineId,
+        is_verified: isVerified,
+        verification_code: verifyCode,
+        synced_games: syncedGames,
+        warnings,
+      });
+    }
+
+    // 2. Personal NPSSO Connect / Sync / Refresh
     let accessToken = "";
-    let refreshToken = "";
+    let usingServiceFallback = false;
 
     if (action === "connect") {
       const npsso = String(payload?.npsso ?? "").trim();
@@ -95,13 +309,12 @@ Deno.serve(async (req) => {
       const accessCode = await exchangeNpssoForAccessCode(npsso);
       const auth = await exchangeAccessCodeForAuthTokens(accessCode);
       accessToken = auth.accessToken;
-      refreshToken = auth.refreshToken;
       const expiresAt = new Date(Date.now() + auth.expiresIn * 1000).toISOString();
 
       await adminClient.from("psn_server_credentials").upsert({
         user_id: user.id,
         access_token: accessToken,
-        refresh_token: refreshToken,
+        refresh_token: auth.refreshToken,
         expires_at: expiresAt,
       });
     } else {
@@ -111,27 +324,31 @@ Deno.serve(async (req) => {
         .eq("user_id", user.id)
         .maybeSingle();
 
-      if (!creds?.refresh_token) {
-        return jsonResponse(
-          { error: "No active PSN session found. Reconnect with a fresh NPSSO token." },
-          400,
-        );
-      }
-
-      const isExpired = !creds.expires_at || new Date(creds.expires_at).getTime() <= Date.now() + 60_000;
-      if (isExpired) {
-        const refreshed = await exchangeRefreshTokenForAuthTokens(creds.refresh_token);
-        accessToken = refreshed.accessToken;
-        refreshToken = refreshed.refreshToken ?? creds.refresh_token;
-        const expiresAt = new Date(Date.now() + refreshed.expiresIn * 1000).toISOString();
-        await adminClient.from("psn_server_credentials").upsert({
-          user_id: user.id,
-          access_token: accessToken,
-          refresh_token: refreshToken,
-          expires_at: expiresAt,
-        });
+      if (creds?.refresh_token) {
+        const isExpired = !creds.expires_at || new Date(creds.expires_at).getTime() <= Date.now() + 60_000;
+        if (isExpired) {
+          const refreshed = await exchangeRefreshTokenForAuthTokens(creds.refresh_token);
+          accessToken = refreshed.accessToken;
+          const expiresAt = new Date(Date.now() + refreshed.expiresIn * 1000).toISOString();
+          await adminClient.from("psn_server_credentials").upsert({
+            user_id: user.id,
+            access_token: accessToken,
+            refresh_token: refreshed.refreshToken ?? creds.refresh_token,
+            expires_at: expiresAt,
+          });
+        } else {
+          accessToken = creds.access_token;
+        }
       } else {
-        accessToken = creds.access_token;
+        const serviceAuth = await getServiceAuthTokens();
+        if (!serviceAuth) {
+          return jsonResponse(
+            { error: "No active PSN session found. Connect with your PSN Online ID or NPSSO token." },
+            400,
+          );
+        }
+        accessToken = serviceAuth.accessToken;
+        usingServiceFallback = true;
       }
     }
 
@@ -145,17 +362,24 @@ Deno.serve(async (req) => {
       }
 
       const authorization = { accessToken };
+      const { data: conn } = await adminClient
+        .from("connected_accounts")
+        .select("account_id")
+        .eq("user_id", user.id)
+        .eq("provider", "psn")
+        .maybeSingle();
+      const targetId = usingServiceFallback ? (conn?.account_id ?? "me") : "me";
+
       const [titleTrophiesRes, earnedRes] = await Promise.all([
         getTitleTrophies(authorization, npCommunicationId, "all", { npServiceName }),
-        getUserTrophiesEarnedForTitle(authorization, "me", npCommunicationId, "all", { npServiceName }),
+        getUserTrophiesEarnedForTitle(authorization, targetId, npCommunicationId, "all", { npServiceName }),
       ]);
 
-      const earnedMap = new Map<number, { earned: boolean; earnedDateTime?: string; rarity?: string; earnedRate?: string }>();
+      const earnedMap = new Map<number, { earned: boolean; earnedDateTime?: string; earnedRate?: string }>();
       for (const et of earnedRes.trophies ?? []) {
         earnedMap.set(et.trophyId, {
           earned: Boolean(et.earned),
           earnedDateTime: et.earnedDateTime,
-          rarity: et.trophyEarnedRate,
           earnedRate: et.trophyEarnedRate,
         });
       }
@@ -191,7 +415,7 @@ Deno.serve(async (req) => {
               game_trophy_id: trophyRow.id,
               earned: Boolean(earnedInfo?.earned),
               earned_at: earnedInfo?.earnedDateTime ?? null,
-              is_psn_verified: true,
+              is_psn_verified: !usingServiceFallback,
             },
             { onConflict: "user_id,game_trophy_id" },
           );
@@ -202,35 +426,71 @@ Deno.serve(async (req) => {
       return jsonResponse({ status: "ok", synced_trophies: syncedTrophies });
     }
 
-    // Full profile + trophy + title sync
     const authorization = { accessToken };
-    const summary = await getUserTrophyProfileSummary(authorization, "me");
+    if (usingServiceFallback) {
+      const { data: conn } = await adminClient
+        .from("connected_accounts")
+        .select("online_id")
+        .eq("user_id", user.id)
+        .eq("provider", "psn")
+        .maybeSingle();
+      if (!conn?.online_id) {
+        return jsonResponse({ error: "No PSN Online ID linked yet." }, 400);
+      }
+      // Delegate refresh to public online ID lookup
+      const prof = await getProfileFromUserName(authorization, conn.online_id);
+      const summary = await getUserTrophyProfileSummary(authorization, prof.profile.accountId);
+      const isVerified = (prof.profile.aboutMe ?? "").toUpperCase().includes(verifyCode);
+      const warnings: string[] = [];
+      const syncedGames = await syncGamesForTarget(
+        adminClient,
+        authorization,
+        user.id,
+        prof.profile.accountId,
+        isVerified,
+        warnings,
+      );
+      const e = summary.earnedTrophies;
+      await adminClient.from("connected_accounts").upsert(
+        {
+          user_id: user.id,
+          provider: "psn",
+          account_id: prof.profile.accountId,
+          online_id: prof.profile.onlineId ?? conn.online_id,
+          avatar_url: prof.profile.avatarUrls?.[0]?.avatarUrl ?? null,
+          about_me: prof.profile.aboutMe ?? null,
+          is_plus: Boolean(prof.profile.plus),
+          trophy_level: summary.trophyLevel ?? 1,
+          trophy_progress: summary.progress ?? 0,
+          platinum_count: e?.platinum ?? 0,
+          gold_count: e?.gold ?? 0,
+          silver_count: e?.silver ?? 0,
+          bronze_count: e?.bronze ?? 0,
+          is_verified: isVerified,
+          sync_status: "success",
+          sync_error: warnings.length > 0 ? warnings.join(" ") : null,
+          last_synced_at: new Date().toISOString(),
+        },
+        { onConflict: "user_id,provider" },
+      );
+      return jsonResponse({
+        status: "ok",
+        online_id: prof.profile.onlineId ?? conn.online_id,
+        is_verified: isVerified,
+        verification_code: verifyCode,
+        synced_games: syncedGames,
+        warnings,
+      });
+    }
 
-    // Attempt to fetch profile details; respect privacy restrictions gracefully
-    let onlineId = "PSN Player";
+    // Personal NPSSO "me" sync
+    const summary = await getUserTrophyProfileSummary(authorization, "me");
+    let onlineId = String(payload?.onlineIdHint ?? "PSN Player");
     let avatarUrl: string | null = null;
     let aboutMe: string | null = null;
     let isPlus: boolean | null = null;
     const warnings: string[] = [];
 
-    try {
-      const titlesPreview = await getUserTitles(authorization, "me", { limit: 1 });
-      // Extract account id / online id safely if available
-      if (summary?.accountId) {
-        try {
-          // Some accounts expose public profile via onlineId after lookup
-          const played = await getUserPlayedGames(authorization, "me", { limit: 5 });
-          void played;
-        } catch {
-          warnings.push("Playtime data is restricted or unavailable for some titles.");
-        }
-      }
-      void titlesPreview;
-    } catch {
-      warnings.push("Could not read extended profile metadata due to Sony privacy or endpoint changes.");
-    }
-
-    // Check if caller passed known onlineId hint during connect or fetch existing
     if (payload?.onlineIdHint) {
       try {
         const prof = await getProfileFromUserName(authorization, String(payload.onlineIdHint));
@@ -239,7 +499,6 @@ Deno.serve(async (req) => {
         aboutMe = prof.profile.aboutMe ?? null;
         isPlus = Boolean(prof.profile.plus);
       } catch {
-        onlineId = String(payload.onlineIdHint);
         warnings.push("PSN profile lookup restricted by PlayStation privacy settings.");
       }
     }
@@ -273,90 +532,19 @@ Deno.serve(async (req) => {
       .update({ psn_online_id: onlineId })
       .eq("id", user.id);
 
-    // Sync trophy titles
-    const titlesRes = await getUserTitles(authorization, "me", { limit: 100 });
-    const playtimeMap = new Map<string, number>();
-    try {
-      const playedGamesRes = await getUserPlayedGames(authorization, "me", { limit: 100 });
-      for (const pg of playedGamesRes.titles ?? []) {
-        const mins = parseIsoDurationMinutes(pg.playDuration);
-        if (pg.name && mins !== null) {
-          playtimeMap.set(pg.name.toLowerCase(), mins);
-        }
-      }
-    } catch {
-      warnings.push("Playtime endpoint unavailable; syncing trophy data only.");
-    }
-
-    let syncedGames = 0;
-    for (const title of titlesRes.trophyTitles ?? []) {
-      const titleName = title.trophyTitleName ?? "Unknown Title";
-      const platform = title.trophyTitlePlatform?.split(",")[0]?.trim() || "PS5";
-
-      const { data: gameRow } = await adminClient
-        .from("games")
-        .upsert(
-          {
-            title: titleName,
-            cover_url: title.trophyTitleIconUrl ?? null,
-            platforms: title.trophyTitlePlatform?.split(",").map((p: string) => p.trim()) ?? ["PS5"],
-            source: "psn",
-            external_id: title.npCommunicationId,
-            psn_np_comm_id: title.npCommunicationId,
-          },
-          { onConflict: "source,external_id" },
-        )
-        .select("id")
-        .single();
-
-      if (gameRow) {
-        const e = title.earnedTrophies;
-        const d = title.definedTrophies;
-        const status = (e?.platinum ?? 0) > 0
-          ? "platinumed"
-          : (title.progress ?? 0) === 100
-          ? "completed"
-          : "playing";
-
-        const { data: existing } = await adminClient
-          .from("user_games")
-          .select("id, status, numeric_rating, tier, notes")
-          .eq("user_id", user.id)
-          .eq("game_id", gameRow.id)
-          .maybeSingle();
-
-        await adminClient.from("user_games").upsert(
-          {
-            user_id: user.id,
-            game_id: gameRow.id,
-            status: existing?.status ?? status,
-            platform,
-            numeric_rating: existing?.numeric_rating ?? null,
-            tier: existing?.tier ?? null,
-            notes: existing?.notes ?? "",
-            playtime_minutes: playtimeMap.get(titleName.toLowerCase()) ?? null,
-            last_played_at: title.lastUpdatedDateTime ?? null,
-            earned_platinum: e?.platinum ?? 0,
-            earned_gold: e?.gold ?? 0,
-            earned_silver: e?.silver ?? 0,
-            earned_bronze: e?.bronze ?? 0,
-            total_platinum: d?.platinum ?? 0,
-            total_gold: d?.gold ?? 0,
-            total_silver: d?.silver ?? 0,
-            total_bronze: d?.bronze ?? 0,
-            trophy_progress: title.progress ?? 0,
-            is_psn_verified: true,
-            psn_np_comm_id: title.npCommunicationId,
-          },
-          { onConflict: "user_id,game_id" },
-        );
-        syncedGames++;
-      }
-    }
+    const syncedGames = await syncGamesForTarget(
+      adminClient,
+      authorization,
+      user.id,
+      "me",
+      true,
+      warnings,
+    );
 
     return jsonResponse({
       status: "ok",
       online_id: onlineId,
+      is_verified: true,
       synced_games: syncedGames,
       warnings,
     });
@@ -366,7 +554,7 @@ Deno.serve(async (req) => {
       {
         error: message,
         limitation:
-          "PlayStation Network integration relies on unofficial endpoints (psn-api) and requires a valid NPSSO session token.",
+          "PlayStation Network integration relies on unofficial endpoints (psn-api).",
       },
       500,
     );

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
@@ -7,6 +8,7 @@ import '../../core/utils/validators.dart';
 import '../../core/widgets/ps_badge.dart';
 import '../../core/widgets/ps_card.dart';
 import '../../core/widgets/trophy_icon.dart';
+import '../../features/auth/auth_controller.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../services/psn_service.dart';
@@ -19,28 +21,69 @@ class PsnConnectScreen extends ConsumerStatefulWidget {
 }
 
 class _PsnConnectScreenState extends ConsumerState<PsnConnectScreen> {
-  final _formKey = GlobalKey<FormState>();
+  final _quickFormKey = GlobalKey<FormState>();
+  final _advancedFormKey = GlobalKey<FormState>();
+  final _quickOnlineIdCtrl = TextEditingController();
   final _npssoCtrl = TextEditingController();
-  final _onlineIdCtrl = TextEditingController();
+  final _advOnlineIdCtrl = TextEditingController();
+
   bool _busy = false;
   PsnSyncResult? _lastResult;
 
   @override
   void dispose() {
+    _quickOnlineIdCtrl.dispose();
     _npssoCtrl.dispose();
-    _onlineIdCtrl.dispose();
+    _advOnlineIdCtrl.dispose();
     super.dispose();
   }
 
-  Future<void> _connect() async {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+  Future<void> _connectQuick() async {
+    if (!(_quickFormKey.currentState?.validate() ?? false)) return;
+    setState(() {
+      _busy = true;
+      _lastResult = null;
+    });
+    final res = await ref
+        .read(profileProvider.notifier)
+        .connectByOnlineId(_quickOnlineIdCtrl.text);
+    if (res.success) {
+      await ref.read(libraryProvider.notifier).load();
+    }
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        _lastResult = res;
+      });
+    }
+  }
+
+  Future<void> _verifyOwnership() async {
+    setState(() {
+      _busy = true;
+      _lastResult = null;
+    });
+    final res = await ref.read(profileProvider.notifier).verifyAboutMe();
+    if (res.success) {
+      await ref.read(libraryProvider.notifier).load();
+    }
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        _lastResult = res;
+      });
+    }
+  }
+
+  Future<void> _connectAdvanced() async {
+    if (!(_advancedFormKey.currentState?.validate() ?? false)) return;
     setState(() {
       _busy = true;
       _lastResult = null;
     });
     final res = await ref.read(profileProvider.notifier).connectPsn(
           npsso: _npssoCtrl.text,
-          onlineIdHint: _onlineIdCtrl.text,
+          onlineIdHint: _advOnlineIdCtrl.text,
         );
     if (res.success) {
       await ref.read(libraryProvider.notifier).load();
@@ -77,7 +120,7 @@ class _PsnConnectScreenState extends ConsumerState<PsnConnectScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text('Disconnect PSN Account?'),
         content: const Text(
-          'This removes your PSN session credentials from the server. Your ratings, reviews, and manual library entries will remain intact.',
+          'This removes your PSN link and server credentials. Your ratings, reviews, and manual library entries will remain intact.',
         ),
         actions: [
           TextButton(
@@ -104,12 +147,17 @@ class _PsnConnectScreenState extends ConsumerState<PsnConnectScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final auth = ref.watch(authControllerProvider);
     final profileState = ref.watch(profileProvider);
     final psn = profileState.psnAccount;
-    final backendReady = PsnService().isBackendAvailable;
+    final psnService = PsnService();
+    final backendReady = psnService.isBackendAvailable;
+    final verifyCode = auth.userId != null
+        ? psnService.verificationCodeForUser(auth.userId!)
+        : 'PST-VERIFY';
 
     return Scaffold(
-      appBar: AppBar(title: const Text('PlayStation Network Integration')),
+      appBar: AppBar(title: const Text('PlayStation Account')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpacing.md),
         child: Center(
@@ -118,54 +166,20 @@ class _PsnConnectScreenState extends ConsumerState<PsnConnectScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                PsCard(
-                  borderColor: AppColors.psBlue.withValues(alpha: 0.45),
-                  child: const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(Icons.security_rounded,
-                              color: AppColors.psBlueBright, size: 20),
-                          SizedBox(width: 8),
-                          Text(
-                            'Security & Official API Notice',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                        ],
-                      ),
-                      SizedBox(height: 8),
-                      Text(
-                        '• PS Tracker NEVER asks for your PlayStation password.\n'
-                        '• PSN relies on unofficial Sony endpoints via the psn-api Edge Function. Tokens are exchanged and stored strictly server-side in Supabase (never in client code).\n'
-                        '• PlayStation privacy settings control whether profile details, playtime, or trophies can be accessed. Unsupported or restricted fields are never fabricated.',
-                        style: TextStyle(
-                          fontSize: 13,
-                          height: 1.45,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                if (!backendReady)
+                if (!backendReady) ...[
                   PsCard(
                     borderColor: AppColors.warning.withValues(alpha: 0.5),
                     child: const Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         PsBadge(
-                          label: 'Edge Function Not Configured',
+                          label: 'Supabase Not Connected',
                           color: AppColors.warning,
                           icon: Icons.cloud_off_rounded,
                         ),
                         SizedBox(height: 8),
                         Text(
-                          'Configure SUPABASE_URL and SUPABASE_ANON_KEY and deploy supabase/functions/psn-sync on Supabase Free Tier to enable live PSN sync.',
+                          'Sign in with a configured Supabase account and deployed psn-sync Edge Function to sync PlayStation profiles and trophies.',
                           style: TextStyle(
                             fontSize: 13,
                             color: AppColors.textSecondary,
@@ -174,8 +188,9 @@ class _PsnConnectScreenState extends ConsumerState<PsnConnectScreen> {
                       ],
                     ),
                   ),
-                if (psn != null) ...[
                   const SizedBox(height: AppSpacing.md),
+                ],
+                if (psn != null) ...[
                   PsCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -207,15 +222,23 @@ class _PsnConnectScreenState extends ConsumerState<PsnConnectScreen> {
                                             .titleLarge,
                                       ),
                                       const SizedBox(width: 8),
-                                      VerificationSourceBadge(
-                                        isPsnVerified: psn.isVerified,
+                                      PsBadge(
+                                        label: psn.isVerified
+                                            ? 'PSN Verified'
+                                            : 'Public Lookup',
+                                        color: psn.isVerified
+                                            ? AppColors.psBlueBright
+                                            : AppColors.textSecondary,
+                                        icon: psn.isVerified
+                                            ? Icons.verified_rounded
+                                            : Icons.public_rounded,
                                         compact: true,
                                       ),
                                     ],
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    'Trophy Level ${psn.trophyLevel} (${psn.trophyProgress}%) • Last synced ${DateFormatters.relativeTime(psn.lastSyncedAt)}',
+                                    'Trophy Level ${psn.trophyLevel} (${psn.trophyProgress}%) • Synced ${DateFormatters.relativeTime(psn.lastSyncedAt)}',
                                     style:
                                         Theme.of(context).textTheme.bodySmall,
                                   ),
@@ -231,6 +254,71 @@ class _PsnConnectScreenState extends ConsumerState<PsnConnectScreen> {
                           silver: psn.silverCount,
                           bronze: psn.bronzeCount,
                         ),
+                        if (!psn.isVerified) ...[
+                          const SizedBox(height: 14),
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: AppColors.bgElevated,
+                              borderRadius:
+                                  BorderRadius.circular(AppSpacing.radiusSm),
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Optional: Verify Account Ownership',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Add "$verifyCode" anywhere in your PlayStation "About Me" bio temporarily, then tap Verify Ownership (you can remove it afterward).',
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: [
+                                    OutlinedButton.icon(
+                                      onPressed: () async {
+                                        await Clipboard.setData(
+                                          ClipboardData(text: verifyCode),
+                                        );
+                                        if (context.mounted) {
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                  'Copied $verifyCode to clipboard'),
+                                            ),
+                                          );
+                                        }
+                                      },
+                                      icon: const Icon(Icons.copy_rounded,
+                                          size: 16),
+                                      label: Text('Copy $verifyCode'),
+                                    ),
+                                    ElevatedButton.icon(
+                                      onPressed:
+                                          _busy ? null : _verifyOwnership,
+                                      icon: const Icon(Icons.verified_outlined,
+                                          size: 16),
+                                      label: const Text('Verify Ownership'),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                         if (psn.syncError != null &&
                             psn.syncError!.isNotEmpty) ...[
                           const SizedBox(height: 10),
@@ -262,84 +350,110 @@ class _PsnConnectScreenState extends ConsumerState<PsnConnectScreen> {
                       ],
                     ),
                   ),
+                  const SizedBox(height: AppSpacing.md),
                 ],
-                const SizedBox(height: AppSpacing.md),
+
+                // Primary 1-Step Quick Connect
                 PsCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        psn == null
-                            ? 'Connect PlayStation Account'
-                            : 'Reconnect / Update NPSSO Token',
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        '1. Sign into playstation.com in your browser.\n'
-                        '2. Visit https://ca.account.sony.com/api/v1/ssocookie while signed in to obtain your temporary 64-character npsso code.\n'
-                        '3. Paste the NPSSO code below; the server exchanges it immediately and discards the raw code.',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          height: 1.5,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      Form(
-                        key: _formKey,
-                        child: Column(
+                  borderColor: AppColors.psBlue.withValues(alpha: 0.45),
+                  child: Form(
+                    key: _quickFormKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
                           children: [
-                            TextFormField(
-                              controller: _onlineIdCtrl,
-                              decoration: const InputDecoration(
-                                labelText: 'PSN Online ID (optional hint)',
-                                hintText: 'e.g. YourPSNID',
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            TextFormField(
-                              controller: _npssoCtrl,
-                              obscureText: true,
-                              decoration: const InputDecoration(
-                                labelText: 'NPSSO Session Code',
-                                hintText: '64-character token from ca.account.sony.com',
-                              ),
-                              validator: (v) {
-                                final req = Validators.requiredField(v,
-                                    label: 'NPSSO token');
-                                if (req != null) return req;
-                                if (v!.trim().length < 20) {
-                                  return 'NPSSO token appears too short';
-                                }
-                                return null;
-                              },
-                            ),
-                            const SizedBox(height: 14),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: ElevatedButton.icon(
-                                onPressed: (_busy || !backendReady)
-                                    ? null
-                                    : _connect,
-                                icon: _busy
-                                    ? const SizedBox(
-                                        width: 16,
-                                        height: 16,
-                                        child: CircularProgressIndicator(
-                                            strokeWidth: 2),
-                                      )
-                                    : const Icon(Icons.link_rounded, size: 18),
-                                label: Text(
-                                    _busy ? 'Syncing...' : 'Connect & Sync'),
-                              ),
+                            const Icon(Icons.sports_esports_rounded,
+                                color: AppColors.psBlueBright, size: 22),
+                            const SizedBox(width: 8),
+                            Text(
+                              psn == null
+                                  ? 'Connect with Your PSN Online ID'
+                                  : 'Switch Connected PSN Online ID',
+                              style: Theme.of(context).textTheme.titleLarge,
                             ),
                           ],
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 6),
+                        const Text(
+                          'Enter your PlayStation Online ID (Gamertag) to import your avatar, trophy level, and public trophy list. No PlayStation password required.',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        TextFormField(
+                          controller: _quickOnlineIdCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'PSN Online ID',
+                            hintText: 'e.g. AliNiakan',
+                            prefixIcon: Icon(Icons.alternate_email_rounded),
+                          ),
+                          validator: (v) => Validators.requiredField(v,
+                              label: 'PSN Online ID'),
+                        ),
+                        const SizedBox(height: 14),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: ElevatedButton.icon(
+                            onPressed:
+                                (_busy || !backendReady) ? null : _connectQuick,
+                            icon: _busy
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2),
+                                  )
+                                : const Icon(Icons.link_rounded, size: 18),
+                            label: Text(_busy
+                                ? 'Syncing...'
+                                : 'Connect & Import Trophies'),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
+
+                if (_lastResult != null) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  PsCard(
+                    borderColor: (_lastResult!.success
+                            ? AppColors.success
+                            : AppColors.error)
+                        .withValues(alpha: 0.5),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _lastResult!.message,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: _lastResult!.success
+                                ? AppColors.success
+                                : AppColors.error,
+                          ),
+                        ),
+                        if (_lastResult!.syncedGames > 0)
+                          Text(
+                            'Synced ${_lastResult!.syncedGames} PlayStation titles.',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        for (final w in _lastResult!.warnings)
+                          Text(
+                            '• $w',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.warning,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+
                 const SizedBox(height: AppSpacing.md),
                 PsCard(
                   child: Column(
@@ -390,42 +504,79 @@ class _PsnConnectScreenState extends ConsumerState<PsnConnectScreen> {
                     ],
                   ),
                 ),
-                if (_lastResult != null) ...[
-                  const SizedBox(height: AppSpacing.md),
-                  PsCard(
-                    borderColor: (_lastResult!.success
-                            ? AppColors.success
-                            : AppColors.error)
-                        .withValues(alpha: 0.5),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _lastResult!.message,
-                          style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            color: _lastResult!.success
-                                ? AppColors.success
-                                : AppColors.error,
-                          ),
-                        ),
-                        if (_lastResult!.syncedGames > 0)
-                          Text(
-                            'Synced ${_lastResult!.syncedGames} PlayStation titles.',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        for (final w in _lastResult!.warnings)
-                          Text(
-                            '• $w',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.warning,
-                            ),
-                          ),
-                      ],
+
+                const SizedBox(height: AppSpacing.md),
+                // Collapsible Advanced NPSSO Sync for Private Accounts
+                PsCard(
+                  padding: EdgeInsets.zero,
+                  child: ExpansionTile(
+                    title: const Text(
+                      'Advanced: Private Profile NPSSO Sync',
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                     ),
+                    subtitle: const Text(
+                      'Only needed if your PlayStation privacy settings hide trophies from public lookup.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                    childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    children: [
+                      const Text(
+                        '1. Sign into playstation.com in your browser.\n'
+                        '2. Open https://ca.account.sony.com/api/v1/ssocookie and copy the 64-character npsso value.\n'
+                        '3. Paste below (stored strictly server-side).',
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.45,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Form(
+                        key: _advancedFormKey,
+                        child: Column(
+                          children: [
+                            TextFormField(
+                              controller: _advOnlineIdCtrl,
+                              decoration: const InputDecoration(
+                                labelText: 'PSN Online ID (optional)',
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            TextFormField(
+                              controller: _npssoCtrl,
+                              obscureText: true,
+                              decoration: const InputDecoration(
+                                labelText: 'NPSSO Token',
+                              ),
+                              validator: (v) {
+                                final req = Validators.requiredField(v,
+                                    label: 'NPSSO token');
+                                if (req != null) return req;
+                                if (v!.trim().length < 20) {
+                                  return 'NPSSO token appears too short';
+                                }
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 12),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: OutlinedButton(
+                                onPressed: (_busy || !backendReady)
+                                    ? null
+                                    : _connectAdvanced,
+                                child: const Text('Connect with NPSSO'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ],
             ),
           ),
