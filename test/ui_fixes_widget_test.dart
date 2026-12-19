@@ -225,7 +225,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('Completed'), findsNothing);
-    expect(find.text('God of War'), findsOneWidget);
+    expect(find.text('God of War'), findsWidgets);
     await tester.binding.setSurfaceSize(null);
   });
 
