@@ -152,7 +152,7 @@ class ProfileScreen extends ConsumerWidget {
                                 if (profile?.favoriteGenre != null)
                                   PsBadge(
                                     label: 'Genre: ${profile!.favoriteGenre}',
-                                    color: AppColors.violet,
+                                    color: AppColors.psBlueBright,
                                     compact: true,
                                   ),
                                 if (profile?.favoriteGameTitle != null)
@@ -191,11 +191,7 @@ class ProfileScreen extends ConsumerWidget {
                             value: '${libraryState.games.length}',
                           ),
                           _MiniMetric(
-                            label: 'Completed',
-                            value: '${libraryState.completedCount}',
-                          ),
-                          _MiniMetric(
-                            label: 'Platinumed',
+                            label: 'Platinums',
                             value: '${libraryState.platinumGameCount}',
                           ),
                           _MiniMetric(

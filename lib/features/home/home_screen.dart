@@ -155,7 +155,7 @@ class HomeScreen extends ConsumerWidget {
                     // 2. Typographic Gaming Statistics Ledger
                     _StatsLedger(
                       totalGames: libraryState.games.length,
-                      completed: libraryState.completedCount,
+                      playingCount: currentlyPlaying.length,
                       platinums: platDisplay,
                       avgRating: libraryState.averageRating,
                       onTapLibrary: () => context.go('/library'),
@@ -176,6 +176,8 @@ class HomeScreen extends ConsumerWidget {
                       _FeaturedGameSpotlight(
                         userGame: featuredGame,
                         isCurrentlyPlaying: currentlyPlaying.isNotEmpty,
+                        gotyYear:
+                            libraryState.gotyYearFor(featuredGame.gameId),
                         onOpen: () => context.push(
                           '/game/${featuredGame.gameId}',
                           extra: featuredGame,
@@ -227,6 +229,7 @@ class HomeScreen extends ConsumerWidget {
                                 : featuredGame!;
                             return _PosterShelfItem(
                               userGame: ug,
+                              gotyYear: libraryState.gotyYearFor(ug.gameId),
                               onTap: () => context.push(
                                 '/game/${ug.gameId}',
                                 extra: ug,
@@ -447,9 +450,9 @@ class HomeScreen extends ConsumerWidget {
       final eff = ug.effectiveStatus;
       final verb = switch (eff) {
         GameStatus.platinumed => 'Platinum',
-        GameStatus.completed => 'Completed',
         GameStatus.playing => 'Playing',
         GameStatus.replaying => 'Replaying',
+        GameStatus.completed => 'Synced',
         _ => eff.label,
       };
       return _HomeActivityItem(
@@ -561,7 +564,7 @@ class _EditorialMasthead extends StatelessWidget {
 class _StatsLedger extends StatelessWidget {
   const _StatsLedger({
     required this.totalGames,
-    required this.completed,
+    required this.playingCount,
     required this.platinums,
     required this.avgRating,
     required this.onTapLibrary,
@@ -570,7 +573,7 @@ class _StatsLedger extends StatelessWidget {
   });
 
   final int totalGames;
-  final int completed;
+  final int playingCount;
   final int platinums;
   final double? avgRating;
   final VoidCallback onTapLibrary;
@@ -599,8 +602,9 @@ class _StatsLedger extends StatelessWidget {
           const _LedgerRule(),
           Expanded(
             child: _LedgerCell(
-              value: '$completed',
-              label: 'Completed',
+              value: '$playingCount',
+              label: 'Playing',
+              valueColor: AppColors.psBlueBright,
               onTap: onTapLibrary,
             ),
           ),
@@ -694,11 +698,13 @@ class _FeaturedGameSpotlight extends StatelessWidget {
     required this.userGame,
     required this.isCurrentlyPlaying,
     required this.onOpen,
+    this.gotyYear,
   });
 
   final UserGame userGame;
   final bool isCurrentlyPlaying;
   final VoidCallback onOpen;
+  final int? gotyYear;
 
   @override
   Widget build(BuildContext context) {
@@ -727,7 +733,8 @@ class _FeaturedGameSpotlight extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
-                    decoration: userGame.isPlatinum
+                    decoration: userGame.trophyBorderTier !=
+                            TrophyBorderTier.none
                         ? null
                         : BoxDecoration(
                             borderRadius: BorderRadius.circular(6),
@@ -738,8 +745,13 @@ class _FeaturedGameSpotlight extends StatelessWidget {
                       coverUrl: game.coverUrl,
                       width: posterWidth,
                       height: posterHeight,
-                      borderRadius: userGame.isPlatinum ? 6 : 5,
-                      isPlatinum: userGame.isPlatinum,
+                      borderRadius: userGame.trophyBorderTier !=
+                              TrophyBorderTier.none
+                          ? 6
+                          : 5,
+                      trophyBorder: userGame.trophyBorderTier,
+                      isGoty: gotyYear != null,
+                      gotyYear: gotyYear,
                     ),
                   ),
                   const SizedBox(width: AppSpacing.md),
@@ -861,10 +873,12 @@ class _PosterShelfItem extends StatelessWidget {
   const _PosterShelfItem({
     required this.userGame,
     required this.onTap,
+    this.gotyYear,
   });
 
   final UserGame userGame;
   final VoidCallback onTap;
+  final int? gotyYear;
 
   @override
   Widget build(BuildContext context) {
@@ -881,7 +895,8 @@ class _PosterShelfItem extends StatelessWidget {
                 children: [
                   Positioned.fill(
                     child: Container(
-                      decoration: userGame.isPlatinum
+                      decoration: userGame.trophyBorderTier !=
+                              TrophyBorderTier.none
                           ? null
                           : BoxDecoration(
                               borderRadius: BorderRadius.circular(6),
@@ -890,8 +905,13 @@ class _PosterShelfItem extends StatelessWidget {
                       child: GameCoverImage(
                         title: userGame.game.title,
                         coverUrl: userGame.game.coverUrl,
-                        borderRadius: userGame.isPlatinum ? 6 : 5,
-                        isPlatinum: userGame.isPlatinum,
+                        borderRadius: userGame.trophyBorderTier !=
+                                TrophyBorderTier.none
+                            ? 6
+                            : 5,
+                        trophyBorder: userGame.trophyBorderTier,
+                        isGoty: gotyYear != null,
+                        gotyYear: gotyYear,
                       ),
                     ),
                   ),

@@ -224,7 +224,7 @@ class CantWaitForScreen extends ConsumerWidget {
                                     ),
                                     PsBadge(
                                       label: releaseLabel,
-                                      color: AppColors.violet,
+                                      color: AppColors.info,
                                       icon: Icons.schedule_rounded,
                                       compact: true,
                                     ),

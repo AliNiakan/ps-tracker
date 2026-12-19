@@ -12,10 +12,13 @@ class AppTheme {
       brightness: Brightness.dark,
       primary: AppColors.psBlue,
       onPrimary: AppColors.textPrimary,
-      secondary: AppColors.violet,
+      secondary: AppColors.psBlueBright,
       onSecondary: AppColors.textPrimary,
+      secondaryContainer: AppColors.psBlueSubtle,
+      onSecondaryContainer: AppColors.textPrimary,
       surface: AppColors.bgSecondary,
       onSurface: AppColors.textPrimary,
+      surfaceContainerHighest: AppColors.bgElevated,
       error: AppColors.error,
       onError: AppColors.textPrimary,
       outline: AppColors.border,
@@ -105,10 +108,49 @@ class AppTheme {
       chipTheme: ChipThemeData(
         backgroundColor: AppColors.bgElevated,
         selectedColor: AppColors.psBlueSubtle,
-        side: const BorderSide(color: AppColors.border),
+        checkmarkColor: AppColors.psBlueBright,
+        side: WidgetStateBorderSide.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return const BorderSide(color: AppColors.psBlueBright);
+          }
+          return const BorderSide(color: AppColors.border);
+        }),
         labelStyle: textTheme.bodySmall?.copyWith(color: AppColors.textPrimary),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+        ),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          backgroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return AppColors.psBlueSubtle;
+            }
+            return AppColors.bgElevated;
+          }),
+          foregroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return AppColors.textPrimary;
+            }
+            return AppColors.textSecondary;
+          }),
+          side: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return const BorderSide(color: AppColors.psBlueBright, width: 1.2);
+            }
+            return const BorderSide(color: AppColors.border);
+          }),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+            ),
+          ),
+          textStyle: WidgetStatePropertyAll(
+            textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          padding: const WidgetStatePropertyAll(
+            EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          ),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(

@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ps_tracker/core/utils/validators.dart';
+import 'package:ps_tracker/features/lists/goty_screen.dart';
+import 'package:ps_tracker/features/lists/wrapped_screen.dart';
 import 'package:ps_tracker/models/game.dart';
 import 'package:ps_tracker/models/lists.dart';
 import 'package:ps_tracker/models/profile.dart';
@@ -297,6 +299,170 @@ void main() {
       expect(sufficient.hasSufficientCommunitySample, isTrue);
       expect(sufficient.communityDelta, closeTo(2.0, 0.001));
       expect(sufficient.isSignificantDisagreement, isTrue);
+    });
+
+    test('UserGame.trophyBorderTier and isNearCompletion follow trophy rules', () {
+      const platWithDlcRemaining = UserGame(
+        id: 'p1',
+        userId: 'u1',
+        gameId: 'g1',
+        game: Game(id: 'g1', title: 'Spider-Man 2'),
+        earnedPlatinum: 1,
+        earnedGold: 2,
+        trophyProgress: 84,
+        isPsnVerified: true,
+      );
+      expect(platWithDlcRemaining.trophyBorderTier, TrophyBorderTier.platinum);
+      expect(platWithDlcRemaining.isNearCompletion, isFalse);
+
+      const goldOnly = UserGame(
+        id: 'p2',
+        userId: 'u1',
+        gameId: 'g2',
+        game: Game(id: 'g2', title: 'Sifu'),
+        earnedGold: 3,
+        earnedSilver: 5,
+        trophyProgress: 80,
+        isPsnVerified: true,
+      );
+      expect(goldOnly.trophyBorderTier, TrophyBorderTier.gold);
+      expect(goldOnly.isNearCompletion, isTrue);
+
+      const silverOnly = UserGame(
+        id: 'p3',
+        userId: 'u1',
+        gameId: 'g3',
+        game: Game(id: 'g3', title: 'Celeste'),
+        earnedSilver: 2,
+        trophyProgress: 40,
+      );
+      expect(silverOnly.trophyBorderTier, TrophyBorderTier.silver);
+
+      const bronzeOnly = UserGame(
+        id: 'p4',
+        userId: 'u1',
+        gameId: 'g4',
+        game: Game(id: 'g4', title: 'Stray'),
+        earnedBronze: 6,
+      );
+      expect(bronzeOnly.trophyBorderTier, TrophyBorderTier.none);
+    });
+
+    test('Tier List directional ordering puts higher->lower at top and lower->higher at bottom', () {
+      expect(
+        LibraryController.computeTierInsertionIndex(
+          fromTier: TierRank.s,
+          toTier: TierRank.b,
+          existingCount: 4,
+        ),
+        0,
+      );
+      expect(
+        LibraryController.computeTierInsertionIndex(
+          fromTier: TierRank.d,
+          toTier: TierRank.b,
+          existingCount: 4,
+        ),
+        4,
+      );
+      expect(
+        LibraryController.computeTierInsertionIndex(
+          fromTier: TierRank.b,
+          toTier: TierRank.b,
+          existingCount: 4,
+          explicitPosition: 2,
+        ),
+        2,
+      );
+    });
+
+    test('GotyScreen pre-creates yearly categories and filters by release year', () {
+      final years = GotyScreen.buildYearList(const [], currentYear: 2026);
+      expect(years, [2026, 2025, 2024, 2023]);
+
+      final games = [
+        UserGame(
+          id: '1',
+          userId: 'u1',
+          gameId: 'g1',
+          game: Game(
+            id: 'g1',
+            title: 'Astro Bot',
+            releaseDate: DateTime(2024, 9, 6),
+          ),
+        ),
+        UserGame(
+          id: '2',
+          userId: 'u1',
+          gameId: 'g2',
+          game: Game(
+            id: 'g2',
+            title: 'Clair Obscur',
+            releaseDate: DateTime(2025, 4, 24),
+          ),
+        ),
+      ];
+      expect(
+        GotyScreen.filterCandidatesForYear(games, 2025, onlyReleaseYear: true)
+            .map((g) => g.game.title),
+        ['Clair Obscur'],
+      );
+      expect(
+        GotyScreen.filterCandidatesForYear(games, 2025, onlyReleaseYear: false)
+            .length,
+        2,
+      );
+    });
+
+    test('WrappedRecapData separates monthly and yearly statistics accurately', () {
+      final state = LibraryState(
+        games: [
+          UserGame(
+            id: '1',
+            userId: 'u1',
+            gameId: 'g1',
+            game: const Game(
+              id: 'g1',
+              title: 'Elden Ring',
+              genres: ['Action RPG'],
+            ),
+            earnedPlatinum: 1,
+            earnedGold: 3,
+            playtimeMinutes: 4200,
+            numericRating: 10.0,
+            lastPlayedAt: DateTime(2025, 3, 15),
+          ),
+          UserGame(
+            id: '2',
+            userId: 'u1',
+            gameId: 'g2',
+            game: const Game(
+              id: 'g2',
+              title: 'Returnal',
+              genres: ['Roguelike'],
+            ),
+            earnedSilver: 4,
+            playtimeMinutes: 900,
+            numericRating: 9.0,
+            lastPlayedAt: DateTime(2025, 7, 10),
+          ),
+        ],
+      );
+
+      final yearly = WrappedRecapData.forYear(state, 2025);
+      expect(yearly.games.length, 2);
+      expect(yearly.platinumGames.length, 1);
+      expect(yearly.totalPlaytimeMinutes, 5100);
+      expect(yearly.totalTrophies, 8);
+      expect(yearly.mostPlayedGames.first.game.title, 'Elden Ring');
+
+      final march = WrappedRecapData.forMonth(state, 2025, 3);
+      expect(march.games.length, 1);
+      expect(march.games.first.game.title, 'Elden Ring');
+      expect(march.totalPlaytimeMinutes, 4200);
+
+      final april = WrappedRecapData.forMonth(state, 2025, 4);
+      expect(april.games, isEmpty);
     });
   });
 }

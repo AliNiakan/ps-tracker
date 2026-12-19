@@ -93,7 +93,7 @@ class _CompareReviewsScreenState extends ConsumerState<CompareReviewsScreen> {
                   constraints: const BoxConstraints(maxWidth: 820),
                   child: PsCard(
                     borderColor: entry.isSignificantDisagreement
-                        ? AppColors.violet.withValues(alpha: 0.6)
+                        ? AppColors.warning.withValues(alpha: 0.55)
                         : null,
                     child: Row(
                       children: [
@@ -137,7 +137,7 @@ class _CompareReviewsScreenState extends ConsumerState<CompareReviewsScreen> {
                                     PsBadge(
                                       label:
                                           'Friends: ${entry.friendsAverage!.toStringAsFixed(1)} (${entry.friendsCount})',
-                                      color: AppColors.violet,
+                                      color: AppColors.psBlueBright,
                                       compact: true,
                                     ),
                                   if (entry.isSignificantDisagreement)

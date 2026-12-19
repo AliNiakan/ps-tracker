@@ -1,6 +1,8 @@
 import 'package:equatable/equatable.dart';
 import 'game.dart';
 
+enum TrophyBorderTier { platinum, gold, silver, none }
+
 enum GameStatus {
   none('none', 'No Status'),
   playing('playing', 'Playing'),
@@ -153,14 +155,24 @@ class UserGame extends Equatable {
       effectiveStatus == GameStatus.playing ||
       effectiveStatus == GameStatus.replaying;
 
+  /// Platinum, Gold, Silver, or None (Bronze has no special cover border).
+  TrophyBorderTier get trophyBorderTier {
+    if (isPlatinum) return TrophyBorderTier.platinum;
+    if (earnedGold > 0) return TrophyBorderTier.gold;
+    if (earnedSilver > 0) return TrophyBorderTier.silver;
+    return TrophyBorderTier.none;
+  }
+
   int get totalEarnedTrophies =>
       earnedPlatinum + earnedGold + earnedSilver + earnedBronze;
 
   int get totalDefinedTrophies =>
       totalPlatinum + totalGold + totalSilver + totalBronze;
 
+  /// Games that have already earned Platinum are excluded even when DLC
+  /// trophies leave total progress below 100%.
   bool get isNearCompletion =>
-      trophyProgress >= 75 && trophyProgress < 100;
+      !isPlatinum && trophyProgress >= 75 && trophyProgress < 100;
 
   factory UserGame.fromJson(Map<String, dynamic> json, {Game? game}) {
     final nestedGame = json['games'] is Map<String, dynamic>

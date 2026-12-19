@@ -238,12 +238,18 @@ class _GameDetailScreenState extends ConsumerState<GameDetailScreen> {
                   child: LayoutBuilder(
                     builder: (context, constraints) {
                       final wide = constraints.maxWidth >= 600;
+                      final gotyYear = ref
+                          .watch(libraryProvider)
+                          .gotyYearFor(game.id);
                       final cover = GameCoverImage(
                         title: game.title,
                         coverUrl: game.coverUrl,
                         width: wide ? 155 : 112,
                         height: wide ? 210 : 152,
-                        isPlatinum: userGame?.isPlatinum ?? false,
+                        trophyBorder: userGame?.trophyBorderTier ??
+                            TrophyBorderTier.none,
+                        isGoty: gotyYear != null,
+                        gotyYear: gotyYear,
                       );
                       final details = Expanded(
                         child: Column(
@@ -362,6 +368,10 @@ class _GameDetailScreenState extends ConsumerState<GameDetailScreen> {
                               decoration:
                                   const InputDecoration(labelText: 'Status'),
                               items: GameStatus.values
+                                  .where((s) =>
+                                      s != GameStatus.completed ||
+                                      userGame?.effectiveStatus ==
+                                          GameStatus.completed)
                                   .map((s) => DropdownMenuItem(
                                       value: s, child: Text(s.label)))
                                   .toList(),

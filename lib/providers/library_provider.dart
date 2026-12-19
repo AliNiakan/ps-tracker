@@ -58,6 +58,13 @@ class LibraryState extends Equatable {
 
   int get platinumGameCount => games.where((g) => g.isPlatinum).length;
 
+  int? gotyYearFor(String gameId) {
+    for (final g in gotyList) {
+      if (g.gameId == gameId) return g.year;
+    }
+    return null;
+  }
+
   double? get averageRating {
     final rated = games.where((g) => g.numericRating != null).toList();
     if (rated.isEmpty) return null;
@@ -374,11 +381,13 @@ class LibraryController extends StateNotifier<LibraryState> {
     bool clearTier = false,
     int? playtimeMinutes,
     String? notes,
+    bool logActivity = true,
   }) async {
     final syncedGame = await _ensureCloudGame(game);
     final existingIdx = state.games.indexWhere(
       (g) => g.gameId == syncedGame.id || g.game.title.toLowerCase() == syncedGame.title.toLowerCase(),
     );
+    final previousGame = existingIdx >= 0 ? state.games[existingIdx] : null;
 
     if (isManualStatus) {
       _manualStatusGameIds.add(syncedGame.id);
@@ -451,21 +460,29 @@ class LibraryController extends StateNotifier<LibraryState> {
         );
       }
 
-      if (existingIdx < 0 && status == GameStatus.playing) {
-        await _logActivity('started_game', syncedGame.id, 'Started playing ${syncedGame.title}');
-      } else if (updatedItem.isCompletedWithoutPlatinum &&
-          (existingIdx < 0 || !state.games[existingIdx].isCompletedWithoutPlatinum)) {
-        await _logActivity('completed_game', syncedGame.id, 'Completed ${syncedGame.title}');
-      } else if (updatedItem.isPlatinum &&
-          (existingIdx < 0 || !state.games[existingIdx].isPlatinum)) {
-        await _logActivity('earned_platinum', syncedGame.id, 'Earned Platinum in ${syncedGame.title}');
-      } else if (numericRating != null &&
-          (existingIdx < 0 || state.games[existingIdx].numericRating != numericRating)) {
-        await _logActivity(
-          'rated_game',
-          syncedGame.id,
-          'Rated ${syncedGame.title} ${numericRating.toStringAsFixed(1)}/10',
-        );
+      if (logActivity) {
+        if (previousGame == null && status == GameStatus.playing) {
+          await _logActivity(
+            'started_game',
+            syncedGame.id,
+            'Started playing ${syncedGame.title}',
+          );
+        } else if (updatedItem.isPlatinum &&
+            (previousGame == null || !previousGame.isPlatinum)) {
+          await _logActivity(
+            'earned_platinum',
+            syncedGame.id,
+            'Earned Platinum in ${syncedGame.title}',
+          );
+        } else if (numericRating != null &&
+            previousGame?.numericRating != numericRating) {
+          await _logRatingActivity(
+            syncedGame.id,
+            syncedGame.title,
+            numericRating,
+            previousRating: previousGame?.numericRating,
+          );
+        }
       }
     }
 
@@ -488,23 +505,61 @@ class LibraryController extends StateNotifier<LibraryState> {
     }
   }
 
+  /// Computes where a game lands inside [toTier]:
+  /// - Moving higher -> lower tier (e.g. S -> B): places at top (0).
+  /// - Moving lower -> higher tier (e.g. D -> B): places at bottom ([existingCount]).
+  /// - Explicit position (manual reorder) always overrides directional defaults.
+  static int computeTierInsertionIndex({
+    required TierRank? fromTier,
+    required TierRank toTier,
+    required int existingCount,
+    int? explicitPosition,
+  }) {
+    if (explicitPosition != null) {
+      return explicitPosition.clamp(0, existingCount);
+    }
+    if (fromTier == null || fromTier == toTier) {
+      return existingCount;
+    }
+    // Lower enum index = higher tier (GOAT=0, S=1, A=2, B=3, C=4, D=5)
+    return fromTier.index < toTier.index ? 0 : existingCount;
+  }
+
   Future<void> assignTier({
     required UserGame userGame,
     required TierRank targetTier,
-    int targetPosition = 0,
+    int? targetPosition,
   }) async {
+    final sourceTier = userGame.effectiveTier;
     final nextOrder = Map<String, int>.from(state.tierOrder);
-    final existingInTier = state.gamesForTier(targetTier)
+
+    final remainingInSource = sourceTier != null && sourceTier != targetTier
+        ? state
+            .gamesForTier(sourceTier)
+            .where((g) => g.gameId != userGame.gameId)
+            .toList()
+        : <UserGame>[];
+    for (var i = 0; i < remainingInSource.length; i++) {
+      nextOrder[remainingInSource[i].gameId] = i;
+    }
+
+    final existingInTier = state
+        .gamesForTier(targetTier)
         .where((g) => g.gameId != userGame.gameId)
         .toList();
 
-    final clampedPos = targetPosition.clamp(0, existingInTier.length);
+    final insertAt = computeTierInsertionIndex(
+      fromTier: sourceTier,
+      toTier: targetTier,
+      existingCount: existingInTier.length,
+      explicitPosition: targetPosition,
+    );
+
     final updatedEntry = userGame.copyWith(
       tier: targetTier,
       updatedAt: DateTime.now(),
     );
-    final reordered = [...existingInTier];
-    reordered.insert(clampedPos, updatedEntry);
+    final reordered = [...existingInTier]..insert(insertAt, updatedEntry);
 
     for (var i = 0; i < reordered.length; i++) {
       nextOrder[reordered[i].gameId] = i;
@@ -521,6 +576,18 @@ class LibraryController extends StateNotifier<LibraryState> {
     if (client != null && _auth.isAuthenticated) {
       try {
         await _upsertUserGameCloud(client, updatedEntry);
+
+        for (var i = 0; i < remainingInSource.length; i++) {
+          await client.from('game_rankings').upsert(
+            {
+              'user_id': _uid,
+              'game_id': remainingInSource[i].gameId,
+              'tier': sourceTier!.value,
+              'rank_position': i,
+            },
+            onConflict: 'user_id,game_id',
+          );
+        }
 
         for (var i = 0; i < reordered.length; i++) {
           await client.from('game_rankings').upsert(
@@ -979,6 +1046,7 @@ class LibraryController extends StateNotifier<LibraryState> {
         tier: ug.tier,
         playtimeMinutes: ug.playtimeMinutes,
         notes: ug.notes,
+        logActivity: false,
       );
       importedCount++;
     }
@@ -1007,6 +1075,59 @@ class LibraryController extends StateNotifier<LibraryState> {
       }
     }
     return importedCount;
+  }
+
+  Future<void> _logRatingActivity(
+    String gameId,
+    String title,
+    double newRating, {
+    double? previousRating,
+  }) async {
+    final client = SupabaseService.instance.client;
+    if (client == null || !_auth.isAuthenticated) return;
+    final formattedNew = newRating.toStringAsFixed(1);
+    final summary = previousRating != null
+        ? 'Updated $title rating from ${previousRating.toStringAsFixed(1)} to $formattedNew/10'
+        : 'Rated $title $formattedNew/10';
+    try {
+      // Deduplicate rapid/intermediate adjustments for the same game within 10 minutes
+      final cutoff = DateTime.now()
+          .toUtc()
+          .subtract(const Duration(minutes: 10))
+          .toIso8601String();
+      final recent = await client
+          .from('activities')
+          .select('id, summary')
+          .eq('user_id', _uid)
+          .eq('activity_type', 'rated_game')
+          .eq('game_id', gameId)
+          .gte('created_at', cutoff)
+          .order('created_at', ascending: false)
+          .limit(1);
+
+      if (recent.isNotEmpty) {
+        final existingId = recent.first['id'].toString();
+        final existingSummary = recent.first['summary']?.toString() ?? '';
+        // Preserve original "from X" baseline if we already started a rating update session
+        final fromMatch =
+            RegExp(r'from (\d+(?:\.\d)?) to ').firstMatch(existingSummary);
+        final finalSummary = fromMatch != null
+            ? 'Updated $title rating from ${fromMatch.group(1)} to $formattedNew/10'
+            : summary;
+        await client
+            .from('activities')
+            .update({'summary': finalSummary})
+            .eq('id', existingId);
+        return;
+      }
+
+      await client.from('activities').insert({
+        'user_id': _uid,
+        'activity_type': 'rated_game',
+        'game_id': gameId,
+        'summary': summary,
+      });
+    } catch (_) {}
   }
 
   Future<void> _logActivity(String type, String? gameId, String summary) async {

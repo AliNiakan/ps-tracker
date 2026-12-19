@@ -172,7 +172,7 @@ class GoalsScreen extends ConsumerWidget {
                                 label: goal.goalType.label,
                                 color: goal.isCompleted
                                     ? AppColors.success
-                                    : AppColors.violet,
+                                    : AppColors.psBlueBright,
                                 compact: true,
                               ),
                               if (goal.deadline != null) ...[

@@ -37,6 +37,18 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   GameStatus? _statusFilter;
   String? _platformFilter;
   LibrarySort _sort = LibrarySort.recentlyPlayed;
+  bool _showPlatformFilter = false;
+
+  static const _visibleStatuses = [
+    GameStatus.playing,
+    GameStatus.platinumed,
+    GameStatus.replaying,
+    GameStatus.backlog,
+    GameStatus.wantToPlay,
+    GameStatus.onHold,
+    GameStatus.dropped,
+    GameStatus.none,
+  ];
 
   @override
   void dispose() {
@@ -114,7 +126,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                   DropdownButtonFormField<GameStatus>(
                     value: status,
                     decoration: const InputDecoration(labelText: 'Status'),
-                    items: GameStatus.values
+                    items: _visibleStatuses
                         .map((s) => DropdownMenuItem(value: s, child: Text(s.label)))
                         .toList(),
                     onChanged: (v) =>
@@ -189,18 +201,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       appBar: AppBar(
         title: const Text('Game Library'),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 4),
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              ),
-              onPressed: () => context.push('/tier-list'),
-              icon: const Icon(Icons.view_list_rounded,
-                  size: 18, color: AppColors.tierGoat),
-              label: const Text('Tier Table'),
-            ),
+          TextButton.icon(
+            onPressed: () => context.push('/tier-list'),
+            icon: const Icon(Icons.leaderboard_outlined, size: 17),
+            label: const Text('Rankings'),
           ),
           IconButton(
             tooltip: 'Add Game Manually',
@@ -212,37 +216,51 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       ),
       body: Column(
         children: [
-          Padding(
+          Container(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.md,
               AppSpacing.xs,
               AppSpacing.md,
               AppSpacing.sm,
             ),
+            decoration: const BoxDecoration(
+              border: Border(bottom: BorderSide(color: AppColors.border)),
+            ),
             child: Center(
               child: ConstrainedBox(
                 constraints:
                     const BoxConstraints(maxWidth: AppSpacing.maxContentWidth),
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
                         Expanded(
-                          child: TextField(
-                            controller: _searchCtrl,
-                            onChanged: (_) => setState(() {}),
-                            decoration: InputDecoration(
-                              hintText: 'Search your library...',
-                              prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                              suffixIcon: _searchCtrl.text.isNotEmpty
-                                  ? IconButton(
-                                      icon: const Icon(Icons.clear_rounded, size: 18),
-                                      onPressed: () {
-                                        _searchCtrl.clear();
-                                        setState(() {});
-                                      },
-                                    )
-                                  : null,
+                          child: SizedBox(
+                            height: 40,
+                            child: TextField(
+                              controller: _searchCtrl,
+                              onChanged: (_) => setState(() {}),
+                              style: const TextStyle(fontSize: 13.5),
+                              decoration: InputDecoration(
+                                hintText: 'Search ${libraryState.games.length} games...',
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
+                                prefixIcon:
+                                    const Icon(Icons.search_rounded, size: 18),
+                                suffixIcon: _searchCtrl.text.isNotEmpty
+                                    ? IconButton(
+                                        icon: const Icon(Icons.clear_rounded,
+                                            size: 16),
+                                        onPressed: () {
+                                          _searchCtrl.clear();
+                                          setState(() {});
+                                        },
+                                      )
+                                    : null,
+                              ),
                             ),
                           ),
                         ),
@@ -252,10 +270,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                           initialValue: _sort,
                           onSelected: (s) => setState(() => _sort = s),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 12,
-                            ),
+                            height: 40,
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
                             decoration: BoxDecoration(
                               color: AppColors.bgElevated,
                               borderRadius:
@@ -263,14 +279,21 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                               border: Border.all(color: AppColors.border),
                             ),
                             child: Row(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(Icons.sort_rounded, size: 18),
+                                const Icon(
+                                  Icons.sort_rounded,
+                                  size: 16,
+                                  color: AppColors.psBlueBright,
+                                ),
                                 const SizedBox(width: 6),
                                 Text(
                                   _sort.label,
-                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                        color: AppColors.textPrimary,
-                                      ),
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textPrimary,
+                                  ),
                                 ),
                               ],
                             ),
@@ -282,54 +305,118 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                                   ))
                               .toList(),
                         ),
+                        const SizedBox(width: 8),
+                        InkWell(
+                          onTap: () => setState(
+                            () => _showPlatformFilter = !_showPlatformFilter,
+                          ),
+                          borderRadius:
+                              BorderRadius.circular(AppSpacing.radiusSm),
+                          child: Container(
+                            height: 40,
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            decoration: BoxDecoration(
+                              color: (_showPlatformFilter ||
+                                      _platformFilter != null)
+                                  ? AppColors.psBlueSubtle
+                                  : AppColors.bgElevated,
+                              borderRadius:
+                                  BorderRadius.circular(AppSpacing.radiusSm),
+                              border: Border.all(
+                                color: (_showPlatformFilter ||
+                                        _platformFilter != null)
+                                    ? AppColors.psBlueBright
+                                    : AppColors.border,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.tune_rounded,
+                                  size: 16,
+                                  color: (_platformFilter != null ||
+                                          _showPlatformFilter)
+                                      ? AppColors.psBlueBright
+                                      : AppColors.textSecondary,
+                                ),
+                                if (_platformFilter != null) ...[
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    _platformFilter!,
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
                       ],
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: Row(
                         children: [
-                          FilterChip(
-                            label: Text('All (${libraryState.games.length})'),
+                          _LibraryFilterTab(
+                            label: 'All (${libraryState.games.length})',
                             selected: _statusFilter == null,
-                            onSelected: (_) =>
-                                setState(() => _statusFilter = null),
+                            onTap: () => setState(() => _statusFilter = null),
                           ),
-                          const SizedBox(width: 8),
-                          for (final status in GameStatus.values) ...[
-                            FilterChip(
-                              label: Text(status.label),
+                          const SizedBox(width: 6),
+                          for (final status in _visibleStatuses) ...[
+                            _LibraryFilterTab(
+                              label: status.label,
                               selected: _statusFilter == status,
-                              onSelected: (_) => setState(() {
+                              onTap: () => setState(() {
                                 _statusFilter =
                                     _statusFilter == status ? null : status;
                               }),
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: 6),
                           ],
-                          DropdownButton<String?>(
-                            value: _platformFilter,
-                            hint: const Text('Platform'),
-                            underline: const SizedBox.shrink(),
-                            items: const [
-                              DropdownMenuItem<String?>(
-                                value: null,
-                                child: Text('All Platforms'),
-                              ),
-                              DropdownMenuItem(value: 'PS5', child: Text('PS5')),
-                              DropdownMenuItem(value: 'PS4', child: Text('PS4')),
-                              DropdownMenuItem(value: 'PS3', child: Text('PS3')),
-                              DropdownMenuItem(
-                                value: 'PS Vita',
-                                child: Text('PS Vita'),
-                              ),
-                            ],
-                            onChanged: (v) =>
-                                setState(() => _platformFilter = v),
-                          ),
                         ],
                       ),
                     ),
+                    if (_showPlatformFilter) ...[
+                      const SizedBox(height: 8),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            const Text(
+                              'PLATFORM',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.8,
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            for (final p in const [
+                              null,
+                              'PS5',
+                              'PS4',
+                              'PS3',
+                              'PS Vita',
+                            ]) ...[
+                              _LibraryFilterTab(
+                                label: p ?? 'All Platforms',
+                                selected: _platformFilter == p,
+                                onTap: () =>
+                                    setState(() => _platformFilter = p),
+                              ),
+                              const SizedBox(width: 6),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -384,7 +471,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                             ),
                             itemBuilder: (context, index) {
                               final ug = items[index];
-                              return _LibraryGameCard(ug: ug);
+                              return _LibraryGameCard(
+                                ug: ug,
+                                gotyYear:
+                                    libraryState.gotyYearFor(ug.gameId),
+                              );
                             },
                           ),
                         ),
@@ -403,9 +494,49 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 }
 
+class _LibraryFilterTab extends StatelessWidget {
+  const _LibraryFilterTab({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(6),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.psBlueSubtle : AppColors.bgSecondary,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(
+            color: selected ? AppColors.psBlueBright : AppColors.border,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected ? AppColors.textPrimary : AppColors.textSecondary,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _LibraryGameCard extends StatelessWidget {
-  const _LibraryGameCard({required this.ug});
+  const _LibraryGameCard({required this.ug, this.gotyYear});
   final UserGame ug;
+  final int? gotyYear;
 
   @override
   Widget build(BuildContext context) {
@@ -425,7 +556,9 @@ class _LibraryGameCard extends StatelessWidget {
                     title: ug.game.title,
                     coverUrl: ug.game.coverUrl,
                     width: double.infinity,
-                    isPlatinum: ug.isPlatinum,
+                    trophyBorder: ug.trophyBorderTier,
+                    isGoty: gotyYear != null,
+                    gotyYear: gotyYear,
                   ),
                 ),
                 Positioned(
@@ -452,17 +585,25 @@ class _LibraryGameCard extends StatelessWidget {
             ug.game.title,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.titleMedium,
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                ),
           ),
           const SizedBox(height: 6),
           Row(
             children: [
               Expanded(
-                child: PsBadge(
-                  label: effStatus.label,
-                  color: statusColor(effStatus),
-                  compact: true,
-                ),
+                child: effStatus != GameStatus.completed
+                    ? PsBadge(
+                        label: effStatus.label,
+                        color: statusColor(effStatus),
+                        compact: true,
+                      )
+                    : Text(
+                        ug.platform,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
               ),
               if (ug.numericRating != null) ...[
                 const SizedBox(width: 6),

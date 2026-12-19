@@ -100,18 +100,81 @@ class TierBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isGoat = tier == TierRank.goat;
-    final bgColor =
-        isGoat ? const Color(0xF519150B) : const Color(0xF2101319);
+    if (isGoat) {
+      return Container(
+        padding: const EdgeInsets.all(1.2),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppSpacing.radiusSm + 1),
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color(0xFFFFF0B8),
+              Color(0xFFD9A32A),
+              Color(0xFFFFE184),
+              Color(0xFFA97918),
+            ],
+          ),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x55D4A02E),
+              blurRadius: 6,
+              offset: Offset(0, 1),
+            ),
+          ],
+        ),
+        child: Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 7 : 10,
+            vertical: compact ? 3 : 4,
+          ),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+            gradient: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Color(0xFF281F0C),
+                Color(0xFF141007),
+                Color(0xFF1D1609),
+              ],
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.workspace_premium_rounded,
+                size: compact ? 12 : 14,
+                color: const Color(0xFFFFE38E),
+              ),
+              const SizedBox(width: 3),
+              Text(
+                tier.value,
+                style: TextStyle(
+                  fontSize: compact ? 10.5 : 12,
+                  fontWeight: FontWeight.w900,
+                  color: const Color(0xFFFFE8A3),
+                  height: 1.15,
+                  letterSpacing: 0.7,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: compact ? 7 : 10,
         vertical: compact ? 3 : 4,
       ),
       decoration: BoxDecoration(
-        color: bgColor,
+        color: const Color(0xF2101319),
         borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
         border: Border.all(
-          color: _color.withValues(alpha: isGoat ? 0.92 : 0.78),
+          color: _color.withValues(alpha: 0.8),
           width: 1.2,
         ),
         boxShadow: const [
@@ -125,14 +188,6 @@ class TierBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (isGoat) ...[
-            Icon(
-              Icons.workspace_premium_rounded,
-              size: compact ? 12 : 14,
-              color: _color,
-            ),
-            const SizedBox(width: 3),
-          ],
           Text(
             compact ? tier.value : tier.label,
             style: TextStyle(
@@ -154,7 +209,7 @@ Color statusColor(GameStatus status) => switch (status) {
       GameStatus.playing => AppColors.psBlueBright,
       GameStatus.completed => AppColors.success,
       GameStatus.platinumed => AppColors.platinum,
-      GameStatus.replaying => AppColors.violet,
+      GameStatus.replaying => AppColors.psBlue,
       GameStatus.backlog => AppColors.textSecondary,
       GameStatus.onHold => AppColors.warning,
       GameStatus.wantToPlay => AppColors.info,

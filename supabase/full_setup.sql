@@ -1,4 +1,4 @@
-﻿-- PS Tracker: Complete Combined Supabase Setup Script
+-- PS Tracker: Complete Combined Supabase Setup Script
 -- Paste this entire file into Supabase Dashboard -> SQL Editor -> Run
 
 -- PS Tracker: Initial Database Schema (PostgreSQL / Supabase)

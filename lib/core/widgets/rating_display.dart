@@ -90,16 +90,85 @@ class RatingBadge extends StatelessWidget {
             ? '${rating.toStringAsFixed(1)} • ${style.label}'
             : rating.toStringAsFixed(1));
 
+    if (isGoat) {
+      return Container(
+        padding: const EdgeInsets.all(1.2),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppSpacing.radiusSm + 1),
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color(0xFFFFF0B8),
+              Color(0xFFD9A32A),
+              Color(0xFFFFE184),
+              Color(0xFFA97918),
+            ],
+          ),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x55D4A02E),
+              blurRadius: 6,
+              offset: Offset(0, 1),
+            ),
+          ],
+        ),
+        child: Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 7 : 10,
+            vertical: compact ? 3 : 4,
+          ),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+            gradient: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Color(0xFF281F0C),
+                Color(0xFF141007),
+                Color(0xFF1D1609),
+              ],
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                style.icon,
+                size: compact ? 12 : 14,
+                color: const Color(0xFFFFE38E),
+              ),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: compact ? 10.5 : 12,
+                    fontWeight: FontWeight.w900,
+                    color: const Color(0xFFFFE8A3),
+                    height: 1.15,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: compact ? 7 : 10,
         vertical: compact ? 3 : 4,
       ),
       decoration: BoxDecoration(
-        color: isGoat ? const Color(0xF519150B) : const Color(0xF2101319),
+        color: const Color(0xF2101319),
         borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
         border: Border.all(
-          color: style.color.withValues(alpha: isGoat ? 0.92 : 0.75),
+          color: style.color.withValues(alpha: 0.78),
           width: 1.2,
         ),
         boxShadow: const [

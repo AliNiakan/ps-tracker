@@ -243,6 +243,9 @@ class TrophyRoomScreen extends ConsumerWidget {
                                 coverUrl: ug.game.coverUrl,
                                 width: double.infinity,
                                 isPlatinum: true,
+                                isGoty: libraryState.gotyYearFor(ug.gameId) !=
+                                    null,
+                                gotyYear: libraryState.gotyYearFor(ug.gameId),
                               ),
                             ),
                             const SizedBox(height: 8),
