@@ -213,11 +213,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 ListTile(
                   leading: const Icon(
                     Icons.delete_outline_rounded,
-                    color: AppColors.danger,
+                    color: AppColors.error,
                   ),
                   title: const Text(
                     'Remove Cover Image',
-                    style: TextStyle(color: AppColors.danger),
+                    style: TextStyle(color: AppColors.error),
                   ),
                   onTap: () {
                     Navigator.pop(ctx);
@@ -762,11 +762,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: AppColors.danger.withValues(alpha: 0.12),
+                        color: AppColors.error.withValues(alpha: 0.12),
                         borderRadius:
                             BorderRadius.circular(AppSpacing.radiusSm),
                         border: Border.all(
-                          color: AppColors.danger.withValues(alpha: 0.45),
+                          color: AppColors.error.withValues(alpha: 0.45),
                         ),
                       ),
                       child: Row(
@@ -775,7 +775,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                           const Icon(
                             Icons.error_outline_rounded,
                             size: 18,
-                            color: AppColors.danger,
+                            color: AppColors.error,
                           ),
                           const SizedBox(width: 8),
                           Expanded(
