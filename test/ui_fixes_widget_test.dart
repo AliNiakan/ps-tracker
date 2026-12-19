@@ -182,7 +182,8 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.text('Unranked Library Games (1)'), findsOneWidget);
-      expect(find.text('Export Tier List as Image'), findsOneWidget);
+      expect(find.text('Export Image'), findsOneWidget);
+      expect(find.text('Share Link'), findsOneWidget);
 
       await tester.tap(find.text('By Rating'));
       await tester.pumpAndSettle();
