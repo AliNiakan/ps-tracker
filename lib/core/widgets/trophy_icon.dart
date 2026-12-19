@@ -23,6 +23,20 @@ class TrophySvgIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (type == TrophyType.platinum) {
+      return Image.asset(
+        'assets/images/platinum_trophy.png',
+        width: size,
+        height: size,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.medium,
+        errorBuilder: (_, __, ___) => SvgPicture.asset(
+          _asset,
+          width: size,
+          height: size,
+        ),
+      );
+    }
     return SvgPicture.asset(
       _asset,
       width: size,

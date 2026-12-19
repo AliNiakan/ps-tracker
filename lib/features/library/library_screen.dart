@@ -13,6 +13,7 @@ import '../../core/widgets/ps_card.dart';
 import '../../core/widgets/ps_empty_state.dart';
 import '../../core/widgets/ps_skeleton.dart';
 import '../../core/widgets/rating_display.dart';
+import '../../core/widgets/trophy_icon.dart';
 import '../../models/game.dart';
 import '../../models/user_game.dart';
 import '../../providers/library_provider.dart';
@@ -1006,16 +1007,27 @@ class _LibraryGameCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: effStatus != GameStatus.completed
-                    ? PsBadge(
-                        label: effStatus.label,
-                        color: statusColor(effStatus),
-                        compact: true,
+                child: ug.isPlatinum || effStatus == GameStatus.platinumed
+                    ? const Align(
+                        alignment: Alignment.centerLeft,
+                        child: Tooltip(
+                          message: 'Platinum Trophy Earned',
+                          child: TrophySvgIcon(
+                            type: TrophyType.platinum,
+                            size: 24,
+                          ),
+                        ),
                       )
-                    : Text(
-                        ug.platform,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
+                    : effStatus != GameStatus.completed
+                        ? PsBadge(
+                            label: effStatus.label,
+                            color: statusColor(effStatus),
+                            compact: true,
+                          )
+                        : Text(
+                            ug.platform,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
               ),
               if (ug.numericRating != null) ...[
                 const SizedBox(width: 6),
