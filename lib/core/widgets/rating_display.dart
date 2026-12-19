@@ -67,14 +67,14 @@ class RatingBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = RatingStyle.forScore(rating);
-    final isGoat = rating >= 10.0;
-    final text = isGoat
-        ? (compact ? '10 GOAT' : '10.0 • GOAT')
+    final isGoldRank = rating >= 10.0;
+    final text = isGoldRank
+        ? (compact ? '10 Gold' : '10.0 • Gold')
         : (showLabel
             ? '${rating.toStringAsFixed(1)} • ${style.label}'
             : rating.toStringAsFixed(1));
 
-    if (isGoat) {
+    if (isGoldRank) {
       return Container(
         padding: const EdgeInsets.all(1.2),
         decoration: BoxDecoration(
@@ -83,15 +83,15 @@ class RatingBadge extends StatelessWidget {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              Color(0xFFFFF0B8),
-              Color(0xFFD9A32A),
-              Color(0xFFFFE184),
-              Color(0xFFA97918),
+              Color(0xFF6BAFF7),
+              Color(0xFF1D5FA8),
+              Color(0xFF4A93E2),
+              Color(0xFF13427A),
             ],
           ),
           boxShadow: const [
             BoxShadow(
-              color: Color(0x55D4A02E),
+              color: Color(0x441D5FA8),
               blurRadius: 6,
               offset: Offset(0, 1),
             ),
@@ -108,9 +108,9 @@ class RatingBadge extends StatelessWidget {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                Color(0xFF281F0C),
-                Color(0xFF141007),
-                Color(0xFF1D1609),
+                Color(0xFF14355C),
+                Color(0xFF0C203A),
+                Color(0xFF102A4A),
               ],
             ),
           ),
@@ -120,7 +120,7 @@ class RatingBadge extends StatelessWidget {
               Icon(
                 style.icon,
                 size: compact ? 12 : 14,
-                color: const Color(0xFFFFE38E),
+                color: const Color(0xFFBFE0FF),
               ),
               const SizedBox(width: 4),
               Flexible(
@@ -130,8 +130,8 @@ class RatingBadge extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: compact ? 10.5 : 12,
-                    fontWeight: FontWeight.w900,
-                    color: const Color(0xFFFFE8A3),
+                    fontWeight: FontWeight.w800,
+                    color: const Color(0xFFDCEEFF),
                     height: 1.15,
                     letterSpacing: 0.4,
                   ),
@@ -409,7 +409,7 @@ class _QuickScorePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = RatingStyle.forScore(score);
-    final label = score == 10.0 ? '10 GOAT' : score.toStringAsFixed(score % 1 == 0 ? 0 : 1);
+    final label = score == 10.0 ? '10 Gold' : score.toStringAsFixed(score % 1 == 0 ? 0 : 1);
     return InkWell(
       borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
       onTap: onTap,
