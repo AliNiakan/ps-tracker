@@ -133,6 +133,7 @@ void main() {
       await tester.binding.setSurfaceSize(size);
       await tester.pumpWidget(
         ProviderScope(
+          key: ValueKey('scope_${size.width}'),
           overrides: [
             libraryProvider.overrideWith((ref) {
               return _SeededLibraryController(
@@ -143,7 +144,7 @@ void main() {
           ],
           child: MaterialApp(
             theme: AppTheme.darkTheme(),
-            home: const TierListScreen(),
+            home: TierListScreen(key: ValueKey('tier_${size.width}')),
           ),
         ),
       );
