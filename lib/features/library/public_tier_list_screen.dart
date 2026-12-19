@@ -27,13 +27,11 @@ class _PublicTierListScreenState extends State<PublicTierListScreen> {
     _future = TierShareService.fetchPublicByToken(widget.shareToken);
   }
 
-  Color _tierColor(TierRank tier) => switch (tier) {
-        TierRank.goat => const Color(0xFFFFE38E),
-        TierRank.s => AppColors.tierS,
-        TierRank.a => AppColors.tierA,
-        TierRank.b => AppColors.tierB,
-        TierRank.c => AppColors.tierC,
-        TierRank.d => AppColors.tierD,
+  Color _tierColor(TierRank tier) => switch (tier.canonical) {
+        TierRank.goat => AppColors.rankGoldDeepBlueBright,
+        TierRank.s => AppColors.rankSilver,
+        TierRank.a => AppColors.rankBronze,
+        _ => AppColors.rankCopper,
       };
 
   @override
@@ -140,7 +138,7 @@ class _PublicTierListScreenState extends State<PublicTierListScreen> {
                       ),
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    for (final tier in TierRank.values) ...[
+                    for (final tier in TierRank.displayTiers) ...[
                       Builder(
                         builder: (context) {
                           final items = record.itemsForTier(tier);
@@ -179,11 +177,10 @@ class _PublicTierListScreenState extends State<PublicTierListScreen> {
                                       horizontal: 4,
                                     ),
                                     child: Text(
-                                      tier.value,
+                                      tier.displayName,
+                                      textAlign: TextAlign.center,
                                       style: TextStyle(
-                                        fontSize: tier == TierRank.goat
-                                            ? (isWide ? 14 : 11.5)
-                                            : (isWide ? 18 : 16),
+                                        fontSize: isWide ? 14 : 11.5,
                                         fontWeight: FontWeight.w800,
                                         color: color,
                                       ),

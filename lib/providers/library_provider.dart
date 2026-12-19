@@ -40,7 +40,8 @@ class LibraryState extends Equatable {
   final String? errorMessage;
 
   List<UserGame> gamesForTier(TierRank tier) {
-    final list = games.where((g) => g.effectiveTier == tier).toList();
+    final target = tier.canonical;
+    final list = games.where((g) => g.effectiveTier?.canonical == target).toList();
     list.sort((a, b) {
       final posA = tierOrder[a.gameId] ?? 9999;
       final posB = tierOrder[b.gameId] ?? 9999;

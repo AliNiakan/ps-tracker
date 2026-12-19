@@ -20,13 +20,11 @@ import '../auth/auth_controller.dart';
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
-  Color _tierColor(TierRank tier) => switch (tier) {
-        TierRank.goat => const Color(0xFFFFE38E),
-        TierRank.s => AppColors.tierS,
-        TierRank.a => AppColors.tierA,
-        TierRank.b => AppColors.tierB,
-        TierRank.c => AppColors.tierC,
-        TierRank.d => AppColors.tierD,
+  Color _tierColor(TierRank tier) => switch (tier.canonical) {
+        TierRank.goat => AppColors.rankGoldDeepBlueBright,
+        TierRank.s => AppColors.rankSilver,
+        TierRank.a => AppColors.rankBronze,
+        _ => AppColors.rankCopper,
       };
 
   @override
@@ -58,8 +56,10 @@ class ProfileScreen extends ConsumerWidget {
     final platRank = PlatinumRank.fromCount(platDisplay);
 
     final tierCounts = {
-      for (final t in TierRank.values)
-        t: libraryState.games.where((g) => g.effectiveTier == t).length,
+      for (final t in TierRank.displayTiers)
+        t: libraryState.games
+            .where((g) => g.effectiveTier?.canonical == t)
+            .length,
     };
     final totalRanked = tierCounts.values.fold<int>(0, (a, b) => a + b);
     final recentGames = [...libraryState.games]..sort((a, b) {
@@ -537,7 +537,7 @@ class ProfileScreen extends ConsumerWidget {
                               height: 10,
                               child: Row(
                                 children: [
-                                  for (final t in TierRank.values)
+                                  for (final t in TierRank.displayTiers)
                                     if ((tierCounts[t] ?? 0) > 0)
                                       Expanded(
                                         flex: tierCounts[t]!,
@@ -554,7 +554,7 @@ class ProfileScreen extends ConsumerWidget {
                             spacing: 12,
                             runSpacing: 6,
                             children: [
-                              for (final t in TierRank.values)
+                              for (final t in TierRank.displayTiers)
                                 Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
@@ -568,7 +568,7 @@ class ProfileScreen extends ConsumerWidget {
                                     ),
                                     const SizedBox(width: 5),
                                     Text(
-                                      '${t.value}: ${tierCounts[t]}',
+                                      '${t.displayName}: ${tierCounts[t]}',
                                       style: const TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,

@@ -51,13 +51,11 @@ class _TierListScreenState extends ConsumerState<TierListScreen> {
     });
   }
 
-  Color _tierColor(TierRank tier) => switch (tier) {
-        TierRank.goat => const Color(0xFFFFE38E),
-        TierRank.s => AppColors.tierS,
-        TierRank.a => AppColors.tierA,
-        TierRank.b => AppColors.tierB,
-        TierRank.c => AppColors.tierC,
-        TierRank.d => AppColors.tierD,
+  Color _tierColor(TierRank tier) => switch (tier.canonical) {
+        TierRank.goat => AppColors.rankGoldDeepBlueBright,
+        TierRank.s => AppColors.rankSilver,
+        TierRank.a => AppColors.rankBronze,
+        _ => AppColors.rankCopper,
       };
 
   Future<void> _exportTierListImage() async {
@@ -167,7 +165,7 @@ class _TierListScreenState extends ConsumerState<TierListScreen> {
         'PlayStation Collection';
     final unranked =
         library.games.where((g) => g.effectiveTier == null).toList();
-    final rankedCount = TierRank.values
+    final rankedCount = TierRank.displayTiers
         .fold<int>(0, (acc, t) => acc + library.gamesForTier(t).length);
     final ratedSorted = _sortedRatedGames(library.games);
 
@@ -320,11 +318,14 @@ class _TierListScreenState extends ConsumerState<TierListScreen> {
                             ],
                           ),
                         ),
-                        for (var i = 0; i < TierRank.values.length; i++) ...[
+                        for (var i = 0;
+                            i < TierRank.displayTiers.length;
+                            i++) ...[
                           _TierRow(
-                            tier: TierRank.values[i],
-                            color: _tierColor(TierRank.values[i]),
-                            games: library.gamesForTier(TierRank.values[i]),
+                            tier: TierRank.displayTiers[i],
+                            color: _tierColor(TierRank.displayTiers[i]),
+                            games:
+                                library.gamesForTier(TierRank.displayTiers[i]),
                             gotyYearsFor: library.gotyYearsFor,
                             tileWidth: tileWidth,
                             tileHeight: tileHeight,
@@ -332,14 +333,14 @@ class _TierListScreenState extends ConsumerState<TierListScreen> {
                                 .read(libraryProvider.notifier)
                                 .assignTier(
                                   userGame: ug,
-                                  targetTier: TierRank.values[i],
+                                  targetTier: TierRank.displayTiers[i],
                                   targetPosition: pos,
                                 ),
                             onClearTier: (ug) => ref
                                 .read(libraryProvider.notifier)
                                 .clearTier(ug),
                           ),
-                          if (i < TierRank.values.length - 1)
+                          if (i < TierRank.displayTiers.length - 1)
                             const SizedBox(height: 6),
                         ],
                       ],
@@ -684,7 +685,7 @@ class _TierRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isGoat = tier == TierRank.goat;
+    final isGoldRank = tier.canonical == TierRank.goat;
     return DragTarget<UserGame>(
       onAcceptWithDetails: (details) => onAcceptGame(details.data, null),
       builder: (context, candidateData, _) {
@@ -700,8 +701,8 @@ class _TierRow extends StatelessWidget {
             border: Border.all(
               color: highlighted
                   ? color
-                  : (isGoat
-                      ? const Color(0x99D9A32A)
+                  : (isGoldRank
+                      ? const Color(0xAA2F78CC)
                       : AppColors.border),
               width: highlighted ? 1.5 : 1.0,
             ),
@@ -711,28 +712,28 @@ class _TierRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Container(
-                  width: 62,
+                  width: 68,
                   padding:
                       const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
                   decoration: BoxDecoration(
-                    gradient: isGoat
+                    gradient: isGoldRank
                         ? const LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
                             colors: [
-                              Color(0xFF2C220B),
-                              Color(0xFF171206),
+                              Color(0xFF14355C),
+                              Color(0xFF0C203A),
                             ],
                           )
                         : null,
-                    color: isGoat ? null : color.withValues(alpha: 0.14),
+                    color: isGoldRank ? null : color.withValues(alpha: 0.14),
                     borderRadius: const BorderRadius.horizontal(
                       left: Radius.circular(AppSpacing.radiusSm),
                     ),
                     border: Border(
                       right: BorderSide(
-                        color: isGoat
-                            ? const Color(0x66D9A32A)
+                        color: isGoldRank
+                            ? const Color(0x882F78CC)
                             : AppColors.border,
                       ),
                     ),
@@ -740,28 +741,32 @@ class _TierRow extends StatelessWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      if (isGoat)
+                      if (isGoldRank)
                         const Icon(
                           Icons.workspace_premium_rounded,
-                          size: 16,
-                          color: Color(0xFFFFE38E),
+                          size: 15,
+                          color: Color(0xFFBFE0FF),
                         ),
                       Text(
-                        tier.value,
+                        tier.displayName,
+                        textAlign: TextAlign.center,
                         style: TextStyle(
-                          fontSize: isGoat ? 15 : 20,
-                          fontWeight: FontWeight.w900,
-                          color: color,
-                          letterSpacing: isGoat ? 0.6 : 0,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                          color: isGoldRank
+                              ? const Color(0xFFDCEEFF)
+                              : color,
+                          letterSpacing: 0.3,
                         ),
                       ),
                       const SizedBox(height: 1),
                       Text(
                         tier.scoreRange,
+                        textAlign: TextAlign.center,
                         style: TextStyle(
-                          fontSize: 9,
+                          fontSize: 8.5,
                           fontWeight: FontWeight.w600,
-                          color: color.withValues(alpha: 0.8),
+                          color: color.withValues(alpha: 0.85),
                         ),
                       ),
                     ],
@@ -912,9 +917,9 @@ class _TierPosterTile extends StatelessWidget {
                     spacing: 6,
                     runSpacing: 6,
                     children: [
-                      for (final t in TierRank.values)
+                      for (final t in TierRank.displayTiers)
                         ActionChip(
-                          label: Text(t.value),
+                          label: Text(t.displayName),
                           onPressed: () {
                             Navigator.pop(ctx);
                             onAssignTier!(t);

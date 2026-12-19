@@ -28,36 +28,57 @@ enum GameStatus {
 }
 
 enum TierRank {
-  goat('GOAT', 'GOAT', '10.0'),
-  s('S', 'S Tier', '9.0 – 9.5'),
-  a('A', 'A Tier', '7.5 – 8.5'),
-  b('B', 'B Tier', '5.5 – 7.0'),
-  c('C', 'C Tier', '3.5 – 5.0'),
-  d('D', 'D Tier', '1.0 – 3.0');
+  goat('GOAT', 'Gold', '10.0'),
+  s('S', 'Silver', '6.0 – 9.5'),
+  a('A', 'Bronze', '3.0 – 5.5'),
+  b('B', 'Copper', '1.0 – 2.5'),
+  c('C', 'Copper', '1.0 – 2.5'),
+  d('D', 'Copper', '1.0 – 2.5');
 
   const TierRank(this.value, this.label, this.scoreRange);
+  /// Database value kept compatible with existing Supabase CHECK constraints.
   final String value;
+  /// User-facing rank name (Gold / Silver / Bronze / Copper).
   final String label;
   final String scoreRange;
+
+  /// Canonical 4 ranks displayed in Tier Lists, badges, and distributions.
+  static const List<TierRank> displayTiers = [
+    TierRank.goat,
+    TierRank.s,
+    TierRank.a,
+    TierRank.b,
+  ];
+
+  /// Collapses legacy C/D rows into Copper without deleting user data.
+  TierRank get canonical => switch (this) {
+        TierRank.c || TierRank.d => TierRank.b,
+        _ => this,
+      };
+
+  String get displayName => label;
 
   static TierRank? fromString(String? raw) {
     if (raw == null || raw.isEmpty) return null;
     final upper = raw.toUpperCase();
+    if (upper == 'GOLD') return TierRank.goat;
+    if (upper == 'SILVER') return TierRank.s;
+    if (upper == 'BRONZE') return TierRank.a;
+    if (upper == 'COPPER') return TierRank.b;
     for (final tier in TierRank.values) {
       if (tier.value == upper) return tier;
     }
     return null;
   }
 
-  /// Automatically maps a 1.0–10.0 numeric rating to its Tier Rank.
+  /// Maps a 1.0–10.0 rating to the 4-tier rank system:
+  /// 1–2 Copper, 3–5 Bronze, 6–9 Silver, 10+ Gold.
   static TierRank? fromRating(double? rating) {
     if (rating == null) return null;
     if (rating >= 10.0) return TierRank.goat;
-    if (rating >= 9.0) return TierRank.s;
-    if (rating >= 7.5) return TierRank.a;
-    if (rating >= 5.5) return TierRank.b;
-    if (rating >= 3.5) return TierRank.c;
-    return TierRank.d;
+    if (rating >= 6.0) return TierRank.s;
+    if (rating >= 3.0) return TierRank.a;
+    return TierRank.b;
   }
 }
 

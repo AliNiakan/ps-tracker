@@ -61,10 +61,10 @@ void main() {
       ),
     );
 
-    expect(find.text('GOAT'), findsOneWidget);
-    expect(find.text('A'), findsOneWidget);
+    expect(find.text('Gold'), findsOneWidget);
+    expect(find.text('Bronze'), findsOneWidget);
     expect(find.text('9.5'), findsOneWidget);
-    expect(find.text('10.0 • GOAT'), findsOneWidget);
+    expect(find.text('10.0 • Gold'), findsOneWidget);
   });
 
   testWidgets('GameCoverImage renders Platinum, Gold, Silver, and GOTY indicator',

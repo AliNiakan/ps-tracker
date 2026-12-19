@@ -1502,13 +1502,11 @@ class _FriendTierListView extends StatelessWidget {
   const _FriendTierListView({required this.bundle});
   final FriendProfileBundle bundle;
 
-  Color _tierColor(TierRank tier) => switch (tier) {
-        TierRank.goat => const Color(0xFFFFE38E),
-        TierRank.s => AppColors.tierS,
-        TierRank.a => AppColors.tierA,
-        TierRank.b => AppColors.tierB,
-        TierRank.c => AppColors.tierC,
-        TierRank.d => AppColors.tierD,
+  Color _tierColor(TierRank tier) => switch (tier.canonical) {
+        TierRank.goat => AppColors.rankGoldDeepBlueBright,
+        TierRank.s => AppColors.rankSilver,
+        TierRank.a => AppColors.rankBronze,
+        _ => AppColors.rankCopper,
       };
 
   @override
@@ -1525,12 +1523,12 @@ class _FriendTierListView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final tier in TierRank.values) ...[
+        for (final tier in TierRank.displayTiers) ...[
           Builder(builder: (context) {
             final tierGames = bundle.gamesForTier(tier);
             if (tierGames.isEmpty) return const SizedBox.shrink();
             final color = _tierColor(tier);
-            final isGoat = tier == TierRank.goat;
+            final isGoldRank = tier.canonical == TierRank.goat;
             return Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Container(
@@ -1538,8 +1536,9 @@ class _FriendTierListView extends StatelessWidget {
                   color: AppColors.bgSecondary,
                   borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
                   border: Border.all(
-                    color:
-                        isGoat ? const Color(0x99D9A32A) : AppColors.border,
+                    color: isGoldRank
+                        ? const Color(0xAA2F78CC)
+                        : AppColors.border,
                   ),
                 ),
                 child: IntrinsicHeight(
@@ -1547,32 +1546,36 @@ class _FriendTierListView extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Container(
-                        width: 60,
+                        width: 66,
                         padding: const EdgeInsets.symmetric(
                             horizontal: 4, vertical: 6),
                         decoration: BoxDecoration(
-                          gradient: isGoat
+                          gradient: isGoldRank
                               ? const LinearGradient(
                                   begin: Alignment.topCenter,
                                   end: Alignment.bottomCenter,
                                   colors: [
-                                    Color(0xFF2C220B),
-                                    Color(0xFF171206),
+                                    Color(0xFF14355C),
+                                    Color(0xFF0C203A),
                                   ],
                                 )
                               : null,
-                          color: isGoat ? null : color.withValues(alpha: 0.14),
+                          color:
+                              isGoldRank ? null : color.withValues(alpha: 0.14),
                           borderRadius: const BorderRadius.horizontal(
                             left: Radius.circular(AppSpacing.radiusSm),
                           ),
                         ),
                         child: Center(
                           child: Text(
-                            tier.value,
+                            tier.displayName,
+                            textAlign: TextAlign.center,
                             style: TextStyle(
-                              fontSize: isGoat ? 15 : 19,
-                              fontWeight: FontWeight.w900,
-                              color: color,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                              color: isGoldRank
+                                  ? const Color(0xFFDCEEFF)
+                                  : color,
                             ),
                           ),
                         ),

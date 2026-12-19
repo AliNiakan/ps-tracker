@@ -20,49 +20,33 @@ class RatingStyle {
   static RatingStyle forScore(double score) {
     if (score >= 10.0) {
       return const RatingStyle(
-        color: AppColors.tierGoat,
-        label: 'GOAT',
+        color: AppColors.rankGoldDeepBlueBright,
+        label: 'Gold',
         tier: TierRank.goat,
         icon: Icons.workspace_premium_rounded,
       );
     }
-    if (score >= 9.0) {
+    if (score >= 6.0) {
       return const RatingStyle(
-        color: AppColors.tierS,
-        label: 'Masterpiece',
+        color: AppColors.rankSilver,
+        label: 'Silver',
         tier: TierRank.s,
         icon: Icons.auto_awesome_rounded,
       );
     }
-    if (score >= 7.5) {
+    if (score >= 3.0) {
       return const RatingStyle(
-        color: AppColors.tierA,
-        label: 'Great',
+        color: AppColors.rankBronze,
+        label: 'Bronze',
         tier: TierRank.a,
-        icon: Icons.thumb_up_alt_rounded,
-      );
-    }
-    if (score >= 5.5) {
-      return const RatingStyle(
-        color: AppColors.tierB,
-        label: 'Solid',
-        tier: TierRank.b,
         icon: Icons.check_circle_rounded,
       );
     }
-    if (score >= 3.5) {
-      return const RatingStyle(
-        color: AppColors.tierC,
-        label: 'Mixed',
-        tier: TierRank.c,
-        icon: Icons.remove_circle_outline_rounded,
-      );
-    }
     return const RatingStyle(
-      color: AppColors.tierD,
-      label: 'Poor',
-      tier: TierRank.d,
-      icon: Icons.thumb_down_alt_outlined,
+      color: AppColors.rankCopper,
+      label: 'Copper',
+      tier: TierRank.b,
+      icon: Icons.remove_circle_outline_rounded,
     );
   }
 }

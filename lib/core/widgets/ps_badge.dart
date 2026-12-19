@@ -88,19 +88,17 @@ class TierBadge extends StatelessWidget {
   final TierRank tier;
   final bool compact;
 
-  Color get _color => switch (tier) {
-        TierRank.goat => AppColors.tierGoat,
-        TierRank.s => AppColors.tierS,
-        TierRank.a => AppColors.tierA,
-        TierRank.b => AppColors.tierB,
-        TierRank.c => AppColors.tierC,
-        TierRank.d => AppColors.tierD,
+  Color get _color => switch (tier.canonical) {
+        TierRank.goat => AppColors.rankGoldDeepBlueBright,
+        TierRank.s => AppColors.rankSilver,
+        TierRank.a => AppColors.rankBronze,
+        _ => AppColors.rankCopper,
       };
 
   @override
   Widget build(BuildContext context) {
-    final isGoat = tier == TierRank.goat;
-    if (isGoat) {
+    final isGoldRank = tier.canonical == TierRank.goat;
+    if (isGoldRank) {
       return Container(
         padding: const EdgeInsets.all(1.2),
         decoration: BoxDecoration(
@@ -109,15 +107,15 @@ class TierBadge extends StatelessWidget {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              Color(0xFFFFF0B8),
-              Color(0xFFD9A32A),
-              Color(0xFFFFE184),
-              Color(0xFFA97918),
+              Color(0xFF6BAFF7),
+              Color(0xFF1D5FA8),
+              Color(0xFF4A93E2),
+              Color(0xFF13427A),
             ],
           ),
           boxShadow: const [
             BoxShadow(
-              color: Color(0x55D4A02E),
+              color: Color(0x441D5FA8),
               blurRadius: 6,
               offset: Offset(0, 1),
             ),
@@ -134,9 +132,9 @@ class TierBadge extends StatelessWidget {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                Color(0xFF281F0C),
-                Color(0xFF141007),
-                Color(0xFF1D1609),
+                Color(0xFF14355C),
+                Color(0xFF0C203A),
+                Color(0xFF102A4A),
               ],
             ),
           ),
@@ -146,17 +144,17 @@ class TierBadge extends StatelessWidget {
               Icon(
                 Icons.workspace_premium_rounded,
                 size: compact ? 12 : 14,
-                color: const Color(0xFFFFE38E),
+                color: const Color(0xFFBFE0FF),
               ),
               const SizedBox(width: 3),
               Text(
-                tier.value,
+                tier.displayName,
                 style: TextStyle(
                   fontSize: compact ? 10.5 : 12,
-                  fontWeight: FontWeight.w900,
-                  color: const Color(0xFFFFE8A3),
+                  fontWeight: FontWeight.w800,
+                  color: const Color(0xFFDCEEFF),
                   height: 1.15,
-                  letterSpacing: 0.7,
+                  letterSpacing: 0.4,
                 ),
               ),
             ],
@@ -171,7 +169,7 @@ class TierBadge extends StatelessWidget {
         vertical: compact ? 3 : 4,
       ),
       decoration: BoxDecoration(
-        color: const Color(0xF2101319),
+        color: const Color(0xF2121215),
         borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
         border: Border.all(
           color: _color.withValues(alpha: 0.8),
@@ -189,13 +187,13 @@ class TierBadge extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            compact ? tier.value : tier.label,
+            tier.displayName,
             style: TextStyle(
-              fontSize: compact ? 11 : 12,
+              fontSize: compact ? 10.5 : 12,
               fontWeight: FontWeight.w800,
               color: _color,
               height: 1.15,
-              letterSpacing: 0.2,
+              letterSpacing: 0.25,
             ),
           ),
         ],

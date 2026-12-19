@@ -122,7 +122,7 @@ class TierShareService {
 
   static List<Map<String, dynamic>> buildSnapshot(LibraryState library) {
     final items = <Map<String, dynamic>>[];
-    for (final tier in TierRank.values) {
+    for (final tier in TierRank.displayTiers) {
       final tierGames = library.gamesForTier(tier);
       for (var i = 0; i < tierGames.length; i++) {
         final ug = tierGames[i];
