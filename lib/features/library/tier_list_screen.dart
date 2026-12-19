@@ -1,4 +1,4 @@
-﻿import 'dart:ui' as ui;
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -21,7 +21,7 @@ enum _RatingSort {
   highest('Highest Rated'),
   lowest('Lowest Rated'),
   recentlyPlayed('Recently Played'),
-  titleAsc('Title Aâ€“Z');
+  titleAsc('Title A–Z');
 
   const _RatingSort(this.label);
   final String label;
@@ -82,7 +82,7 @@ class _TierListScreenState extends ConsumerState<TierListScreen> {
       );
       await Share.shareXFiles(
         [xFile],
-        subject: 'My PlayStation Tier List â€” PS Tracker',
+        subject: 'My PlayStation Tier List — PS Tracker',
       );
     } catch (e) {
       if (mounted) {
@@ -304,7 +304,7 @@ class _TierListScreenState extends ConsumerState<TierListScreen> {
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  '$ownerLabel â€¢ Tier List',
+                                  '$ownerLabel • Tier List',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: Theme.of(context)
@@ -478,7 +478,7 @@ class _TierListScreenState extends ConsumerState<TierListScreen> {
           icon: Icons.star_outline_rounded,
           title: 'No rated games yet',
           message:
-              'Open any game in your Library and score it 1â€“10 to build your ranked list.',
+              'Open any game in your Library and score it 1–10 to build your ranked list.',
           actionLabel: 'Open Library',
           onAction: () => context.go('/library'),
         ),
@@ -876,7 +876,7 @@ class _TierPosterTile extends StatelessWidget {
                 title: Text(ug.game.title),
                 subtitle: Text(
                   '${ug.platform}'
-                  '${ug.numericRating != null ? ' â€¢ ${ug.numericRating!.toStringAsFixed(1)}/10' : ''}',
+                  '${ug.numericRating != null ? ' • ${ug.numericRating!.toStringAsFixed(1)}/10' : ''}',
                 ),
                 trailing: TextButton(
                   onPressed: () {
@@ -945,8 +945,8 @@ class _TierPosterTile extends StatelessWidget {
     final tile = Tooltip(
       message: ug.numericRating != null
           ? '${ug.game.title} (${ug.numericRating!.toStringAsFixed(1)})'
-              '${hasGoty ? ' â€¢ GOTY ${gotyYears.join(', ')}' : ''}'
-          : '${ug.game.title}${hasGoty ? ' â€¢ GOTY ${gotyYears.join(', ')}' : ''}',
+              '${hasGoty ? ' • GOTY ${gotyYears.join(', ')}' : ''}'
+          : '${ug.game.title}${hasGoty ? ' • GOTY ${gotyYears.join(', ')}' : ''}',
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1122,8 +1122,8 @@ class _RatingLedgerRow extends StatelessWidget {
                   const SizedBox(height: 3),
                   Text(
                     '${ug.platform}'
-                    '${eff != GameStatus.none && eff != GameStatus.completed ? ' â€¢ ${eff.label}' : ''}'
-                    '${ug.trophyProgress > 0 ? ' â€¢ ${ug.trophyProgress}%' : ''}',
+                    '${eff != GameStatus.none && eff != GameStatus.completed ? ' • ${eff.label}' : ''}'
+                    '${ug.trophyProgress > 0 ? ' • ${ug.trophyProgress}%' : ''}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(

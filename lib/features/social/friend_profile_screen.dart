@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme/app_colors.dart';
@@ -39,7 +39,7 @@ enum _FriendSort {
   recentlyPlayed('Recently Played'),
   highestRated('Highest Rated'),
   trophyProgress('Trophy Progress'),
-  titleAsc('Title Aâ€“Z');
+  titleAsc('Title A–Z');
 
   const _FriendSort(this.label);
   final String label;
@@ -324,7 +324,7 @@ class _FriendProfileScreenState extends ConsumerState<FriendProfileScreen> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          'Compared to you: ${myLibrary.games.length} tracked â€¢ $myPlats Platinum',
+                          'Compared to you: ${myLibrary.games.length} tracked • $myPlats Platinum',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                         const SizedBox(height: AppSpacing.lg),
@@ -458,7 +458,7 @@ class _FriendProfileScreenState extends ConsumerState<FriendProfileScreen> {
                       if (!bundle.canViewLibrary && !bundle.canViewReviews)
                         const _PrivacyRowNotice(
                           text:
-                              'This playerâ€™s game library, lists, and reviews are private.',
+                              'This player’s game library, lists, and reviews are private.',
                         )
                       else ...[
                         SingleChildScrollView(
@@ -528,7 +528,7 @@ class _FriendProfileScreenState extends ConsumerState<FriendProfileScreen> {
   }) {
     if (!bundle.canViewLibrary && tab != _FriendSectionTab.reviews) {
       return const _PrivacyRowNotice(
-        text: 'This playerâ€™s game library is set to private.',
+        text: 'This player’s game library is set to private.',
       );
     }
 
@@ -827,7 +827,7 @@ class _FriendStatsLedger extends StatelessWidget {
           Container(width: 1, height: 28, color: AppColors.border),
           Expanded(
             child: _LedgerStat(
-              value: rank == PlatinumRank.unranked ? 'â€”' : rank.label,
+              value: rank == PlatinumRank.unranked ? '—' : rank.label,
               label: 'Rank',
               valueColor: rank.color,
             ),
@@ -835,7 +835,7 @@ class _FriendStatsLedger extends StatelessWidget {
           Container(width: 1, height: 28, color: AppColors.border),
           Expanded(
             child: _LedgerStat(
-              value: avgRating != null ? avgRating!.toStringAsFixed(1) : 'â€”',
+              value: avgRating != null ? avgRating!.toStringAsFixed(1) : '—',
               label: 'Avg Score',
               valueColor:
                   avgRating != null ? AppColors.gold : AppColors.textMuted,
@@ -1175,7 +1175,7 @@ class _FriendPosterShelf extends StatelessWidget {
                             ),
                       ),
                       Text(
-                        '${g.platform} â€¢ ${g.trophyProgress}%',
+                        '${g.platform} • ${g.trophyProgress}%',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.bodySmall,
@@ -1395,7 +1395,7 @@ class _FriendWantToPlaySection extends StatelessWidget {
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         Text(
-                          '${item.platform} â€¢ Priority ${item.priority}/5',
+                          '${item.platform} • Priority ${item.priority}/5',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
@@ -1475,7 +1475,7 @@ class _FriendAnticipatedSection extends StatelessWidget {
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         Text(
-                          '${item.platform} â€¢ Hype ${item.priority}/5',
+                          '${item.platform} • Hype ${item.priority}/5',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
@@ -1698,7 +1698,7 @@ class _FriendReviewsSection extends StatelessWidget {
                   OutlinedButton.icon(
                     onPressed: () => onToggleSpoiler(r.id),
                     icon: const Icon(Icons.visibility_outlined, size: 16),
-                    label: const Text('Contains spoilers â€¢ Tap to reveal'),
+                    label: const Text('Contains spoilers • Tap to reveal'),
                   )
                 else
                   Text(
@@ -1750,7 +1750,7 @@ class _FriendSectionHeader extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
               child: Text(
-                '$actionLabel â†’',
+                '$actionLabel →',
                 style: const TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
@@ -1890,7 +1890,7 @@ class _FriendCollectionExplorerScreenState
           ? const Padding(
               padding: EdgeInsets.all(AppSpacing.md),
               child: _PrivacyRowNotice(
-                text: 'This playerâ€™s game library is set to private.',
+                text: 'This player’s game library is set to private.',
               ),
             )
           : Column(
