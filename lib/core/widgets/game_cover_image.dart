@@ -15,7 +15,8 @@ class GameCoverImage extends StatelessWidget {
     this.height,
     this.aspectRatio = 3 / 4,
     this.borderRadius = AppSpacing.radiusSm,
-    this.fit = BoxFit.cover,
+    this.fit = BoxFit.contain,
+    this.ambientFill = true,
     this.isPlatinum = false,
     this.trophyBorder,
     this.isGoty = false,
@@ -31,6 +32,7 @@ class GameCoverImage extends StatelessWidget {
   final double aspectRatio;
   final double borderRadius;
   final BoxFit fit;
+  final bool ambientFill;
   final bool isPlatinum;
   final TrophyBorderTier? trophyBorder;
   final bool isGoty;
@@ -80,18 +82,42 @@ class GameCoverImage extends StatelessWidget {
         (gotyYear != null ? [gotyYear!] : const <int>[]);
     final showGoty = isGoty || resolvedGotyYears.isNotEmpty;
 
+    final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 2.0;
+    final int? effectiveDecodeWidth = memCacheWidth ??
+        ((width != null && width!.isFinite)
+            ? (width! * dpr).round().clamp(160, 720)
+            : 480);
+
+    final useAmbientFill =
+        ambientFill && fit == BoxFit.contain && resolvedUrl != null;
+
     final coverVisual = ClipRRect(
       borderRadius: BorderRadius.circular(innerRadius),
       child: ColoredBox(
-        color: const Color(0xFF0A0C10),
+        color: const Color(0xFF0E1117),
         child: Stack(
           fit: StackFit.expand,
           children: [
+            if (useAmbientFill) ...[
+              // Low-res upscaled copy creates a GPU-cheap, smooth color-matched
+              // ambient extension of the cover edges with zero black bars.
+              CachedNetworkImage(
+                imageUrl: resolvedUrl,
+                fit: BoxFit.cover,
+                memCacheWidth: 32,
+                memCacheHeight: 32,
+                filterQuality: FilterQuality.low,
+                fadeInDuration: const Duration(milliseconds: 120),
+                placeholder: (_, __) => const SizedBox.shrink(),
+                errorWidget: (_, __, ___) => const SizedBox.shrink(),
+              ),
+              const ColoredBox(color: Color(0x52080B10)),
+            ],
             resolvedUrl != null
                 ? CachedNetworkImage(
                     imageUrl: resolvedUrl,
                     fit: fit,
-                    memCacheWidth: memCacheWidth,
+                    memCacheWidth: effectiveDecodeWidth,
                     filterQuality: FilterQuality.medium,
                     fadeInDuration: const Duration(milliseconds: 140),
                     placeholder: (_, __) => _FallbackCover(title: title),

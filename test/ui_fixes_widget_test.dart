@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:ps_tracker/core/theme/app_colors.dart';
 import 'package:ps_tracker/core/theme/app_theme.dart';
+import 'package:ps_tracker/core/utils/trailer_launcher.dart';
 import 'package:ps_tracker/core/widgets/game_cover_image.dart';
 import 'package:ps_tracker/core/widgets/ps_badge.dart';
 import 'package:ps_tracker/core/widgets/rating_display.dart';
@@ -13,6 +14,7 @@ import 'package:ps_tracker/features/library/library_screen.dart';
 import 'package:ps_tracker/features/library/tier_list_screen.dart';
 import 'package:ps_tracker/features/lists/goty_screen.dart';
 import 'package:ps_tracker/features/lists/wrapped_screen.dart';
+import 'package:ps_tracker/features/profile/edit_profile_screen.dart';
 import 'package:ps_tracker/features/profile/profile_screen.dart';
 import 'package:ps_tracker/features/social/friend_profile_screen.dart';
 import 'package:ps_tracker/models/game.dart';
@@ -532,6 +534,119 @@ void main() {
       expect(find.text('Platinum Collection (1)'), findsOneWidget);
       expect(find.text('Tier Distribution'), findsOneWidget);
     }
+    await tester.binding.setSurfaceSize(null);
+  });
+
+  test('buildYouTubeTrailerSearchUri builds safe official search URL', () {
+    final uri = buildYouTubeTrailerSearchUri('The Last of Us Part II');
+    expect(uri.scheme, 'https');
+    expect(uri.host, 'www.youtube.com');
+    expect(uri.path, '/results');
+    expect(
+      uri.queryParameters['search_query'],
+      'The Last of Us Part II PlayStation official trailer',
+    );
+  });
+
+  test('GameCoverImage defaults to BoxFit.contain with ambientFill enabled', () {
+    const widget = GameCoverImage(title: 'Alan Wake 2');
+    expect(widget.fit, BoxFit.contain);
+    expect(widget.ambientFill, isTrue);
+  });
+
+  testWidgets(
+      'LibraryScreen renders featured hero, Trailer button, and recent shelf',
+      (tester) async {
+    final seeded = LibraryState(
+      games: [
+        UserGame(
+          id: 'ug-feat',
+          userId: 'u1',
+          gameId: 'g-feat',
+          game: const Game(
+            id: 'g-feat',
+            title: 'Ghost of Tsushima',
+            developer: 'Sucker Punch',
+            genres: ['Action'],
+            summary: 'An open-world samurai action adventure.',
+          ),
+          status: GameStatus.playing,
+          trophyProgress: 68,
+          earnedGold: 3,
+          numericRating: 9.5,
+          tier: TierRank.s,
+          playtimeMinutes: 1860,
+          isPsnVerified: true,
+          lastPlayedAt: DateTime(2026, 12, 18),
+        ),
+        UserGame(
+          id: 'ug-rec',
+          userId: 'u1',
+          gameId: 'g-rec',
+          game: const Game(id: 'g-rec', title: 'Bloodborne'),
+          status: GameStatus.platinumed,
+          trophyProgress: 100,
+          earnedPlatinum: 1,
+          isPsnVerified: true,
+          lastPlayedAt: DateTime(2026, 12, 10),
+        ),
+      ],
+    );
+
+    for (final size in [const Size(412, 892), const Size(1280, 900)]) {
+      await tester.binding.setSurfaceSize(size);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            libraryProvider
+                .overrideWith((ref) => _SeededLibraryController(seeded)),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.darkTheme(),
+            home: const LibraryScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Ghost of Tsushima'), findsWidgets);
+      expect(find.text('Trailer'), findsOneWidget);
+      expect(find.text('RECENTLY PLAYED'), findsOneWidget);
+    }
+    await tester.binding.setSurfaceSize(null);
+  });
+
+  testWidgets('EditProfileScreen renders interactive Cover Image button',
+      (tester) async {
+    const profileState = ProfileState(
+      profile: UserProfile(
+        id: 'u1',
+        username: 'faure_pavane',
+        displayName: 'FaurePavane',
+        bio: 'Trophy hunter',
+      ),
+    );
+
+    await tester.binding.setSurfaceSize(const Size(412, 892));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          profileProvider.overrideWith(
+            (ref) => _SeededProfileController(initial: profileState),
+          ),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.darkTheme(),
+          home: const EditProfileScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Cover Image'), findsOneWidget);
+    expect(find.text('Save Changes'), findsOneWidget);
     await tester.binding.setSurfaceSize(null);
   });
 }

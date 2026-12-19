@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -117,11 +118,16 @@ class ProfileScreen extends ConsumerWidget {
                             fit: StackFit.expand,
                             children: [
                               if (coverUrl != null && coverUrl.isNotEmpty)
-                                Image.network(
-                                  GameCoverImage.resolveImageUrl(coverUrl) ??
+                                CachedNetworkImage(
+                                  imageUrl: GameCoverImage.resolveImageUrl(
+                                        coverUrl,
+                                      ) ??
                                       coverUrl,
                                   fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) =>
+                                  memCacheWidth: 1200,
+                                  placeholder: (_, __) =>
+                                      const _DefaultProfileBackdrop(),
+                                  errorWidget: (_, __, ___) =>
                                       const _DefaultProfileBackdrop(),
                                 )
                               else
