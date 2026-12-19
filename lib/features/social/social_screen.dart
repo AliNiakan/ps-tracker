@@ -34,7 +34,7 @@ class _SocialScreenState extends ConsumerState<SocialScreen> {
         ActivityType.earnedPlatinum => AppColors.platinum,
         ActivityType.ratedGame => AppColors.gold,
         ActivityType.publishedReview => AppColors.psBlueBright,
-        ActivityType.gotyUpdated => const Color(0xFF28B5A1),
+        ActivityType.updatedGoty => const Color(0xFF28B5A1),
         ActivityType.reachedGoal => AppColors.success,
         ActivityType.startedGame => AppColors.psBlueBright,
         ActivityType.completedGame => AppColors.textSecondary,

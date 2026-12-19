@@ -13,7 +13,6 @@ import 'package:ps_tracker/features/lists/goty_screen.dart';
 import 'package:ps_tracker/features/lists/wrapped_screen.dart';
 import 'package:ps_tracker/features/social/friend_profile_screen.dart';
 import 'package:ps_tracker/models/game.dart';
-import 'package:ps_tracker/models/lists.dart';
 import 'package:ps_tracker/models/profile.dart';
 import 'package:ps_tracker/models/user_game.dart';
 import 'package:ps_tracker/providers/library_provider.dart';
