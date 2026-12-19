@@ -406,7 +406,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       items: [
                         _IndexLink(
                           label: 'Tier Table',
-                          meta: 'Gold – Copper',
+                          meta: 'Plat – Copper',
                           icon: Icons.view_list_rounded,
                           onTap: () => context.push('/tier-list'),
                         ),

@@ -28,57 +28,56 @@ enum GameStatus {
 }
 
 enum TierRank {
-  goat('GOAT', 'Gold', '10.0'),
-  s('S', 'Silver', '6.0 – 9.5'),
-  a('A', 'Bronze', '3.0 – 5.5'),
-  b('B', 'Copper', '1.0 – 2.5'),
-  c('C', 'Copper', '1.0 – 2.5'),
-  d('D', 'Copper', '1.0 – 2.5');
+  goat('GOAT', 'Plat', '10.0'),
+  s('S', 'Gold', '9.0 – 9.5'),
+  a('A', 'Silver', '7.5 – 8.5'),
+  b('B', 'Bronze', '5.5 – 7.0'),
+  c('C', 'Copper', '1.0 – 5.0'),
+  d('D', 'Copper', '1.0 – 5.0');
 
   const TierRank(this.value, this.label, this.scoreRange);
   /// Database value kept compatible with existing Supabase CHECK constraints.
   final String value;
-  /// User-facing rank name (Gold / Silver / Bronze / Copper).
+  /// User-facing rank name (Plat / Gold / Silver / Bronze / Copper).
   final String label;
   final String scoreRange;
 
-  /// Canonical 4 ranks displayed in Tier Lists, badges, and distributions.
+  /// Canonical 5 ranks displayed in Tier Lists, badges, and distributions.
   static const List<TierRank> displayTiers = [
     TierRank.goat,
     TierRank.s,
     TierRank.a,
     TierRank.b,
+    TierRank.c,
   ];
 
-  /// Collapses legacy C/D rows into Copper without deleting user data.
-  TierRank get canonical => switch (this) {
-        TierRank.c || TierRank.d => TierRank.b,
-        _ => this,
-      };
+  /// Collapses legacy D rows into Copper without deleting user data.
+  TierRank get canonical => this == TierRank.d ? TierRank.c : this;
 
   String get displayName => label;
 
   static TierRank? fromString(String? raw) {
     if (raw == null || raw.isEmpty) return null;
     final upper = raw.toUpperCase();
-    if (upper == 'GOLD') return TierRank.goat;
-    if (upper == 'SILVER') return TierRank.s;
-    if (upper == 'BRONZE') return TierRank.a;
-    if (upper == 'COPPER') return TierRank.b;
+    if (upper == 'PLAT' || upper == 'PLATINUM') return TierRank.goat;
+    if (upper == 'GOLD') return TierRank.s;
+    if (upper == 'SILVER') return TierRank.a;
+    if (upper == 'BRONZE') return TierRank.b;
+    if (upper == 'COPPER') return TierRank.c;
     for (final tier in TierRank.values) {
       if (tier.value == upper) return tier;
     }
     return null;
   }
 
-  /// Maps a 1.0–10.0 rating to the 4-tier rank system:
-  /// 1–2 Copper, 3–5 Bronze, 6–9 Silver, 10+ Gold.
+  /// Maps a 1.0–10.0 rating to Plat, Gold, Silver, Bronze, Copper.
   static TierRank? fromRating(double? rating) {
     if (rating == null) return null;
     if (rating >= 10.0) return TierRank.goat;
-    if (rating >= 6.0) return TierRank.s;
-    if (rating >= 3.0) return TierRank.a;
-    return TierRank.b;
+    if (rating >= 9.0) return TierRank.s;
+    if (rating >= 7.5) return TierRank.a;
+    if (rating >= 5.5) return TierRank.b;
+    return TierRank.c;
   }
 }
 

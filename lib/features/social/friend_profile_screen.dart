@@ -206,8 +206,6 @@ class _FriendProfileScreenState extends ConsumerState<FriendProfileScreen> {
             _FriendSectionTab.overview,
             if (bundle.canViewLibrary) ...[
               _FriendSectionTab.all,
-              if (bundle.currentlyPlayingGames.isNotEmpty)
-                _FriendSectionTab.playing,
               if (recentGames.isNotEmpty) _FriendSectionTab.recent,
               if (bundle.platinumGames.isNotEmpty) _FriendSectionTab.platinum,
               if (allWantToPlay.isNotEmpty) _FriendSectionTab.wantToPlay,
@@ -1503,9 +1501,10 @@ class _FriendTierListView extends StatelessWidget {
   final FriendProfileBundle bundle;
 
   Color _tierColor(TierRank tier) => switch (tier.canonical) {
-        TierRank.goat => AppColors.rankGoldDeepBlueBright,
-        TierRank.s => AppColors.rankSilver,
-        TierRank.a => AppColors.rankBronze,
+        TierRank.goat => AppColors.platinumHighlight,
+        TierRank.s => AppColors.gold,
+        TierRank.a => AppColors.rankSilver,
+        TierRank.b => AppColors.rankBronze,
         _ => AppColors.rankCopper,
       };
 

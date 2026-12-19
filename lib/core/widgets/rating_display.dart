@@ -20,32 +20,40 @@ class RatingStyle {
   static RatingStyle forScore(double score) {
     if (score >= 10.0) {
       return const RatingStyle(
-        color: AppColors.rankGoldDeepBlueBright,
-        label: 'Gold',
+        color: AppColors.platinumHighlight,
+        label: 'Plat',
         tier: TierRank.goat,
         icon: Icons.workspace_premium_rounded,
       );
     }
-    if (score >= 6.0) {
+    if (score >= 9.0) {
       return const RatingStyle(
-        color: AppColors.rankSilver,
-        label: 'Silver',
+        color: AppColors.gold,
+        label: 'Gold',
         tier: TierRank.s,
         icon: Icons.auto_awesome_rounded,
       );
     }
-    if (score >= 3.0) {
+    if (score >= 7.5) {
+      return const RatingStyle(
+        color: AppColors.rankSilver,
+        label: 'Silver',
+        tier: TierRank.a,
+        icon: Icons.thumb_up_alt_rounded,
+      );
+    }
+    if (score >= 5.5) {
       return const RatingStyle(
         color: AppColors.rankBronze,
         label: 'Bronze',
-        tier: TierRank.a,
+        tier: TierRank.b,
         icon: Icons.check_circle_rounded,
       );
     }
     return const RatingStyle(
       color: AppColors.rankCopper,
       label: 'Copper',
-      tier: TierRank.b,
+      tier: TierRank.c,
       icon: Icons.remove_circle_outline_rounded,
     );
   }
@@ -67,14 +75,14 @@ class RatingBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = RatingStyle.forScore(rating);
-    final isGoldRank = rating >= 10.0;
-    final text = isGoldRank
-        ? (compact ? '10 Gold' : '10.0 • Gold')
+    final isPlatRank = rating >= 10.0;
+    final text = isPlatRank
+        ? (compact ? '10 Plat' : '10.0 • Plat')
         : (showLabel
             ? '${rating.toStringAsFixed(1)} • ${style.label}'
             : rating.toStringAsFixed(1));
 
-    if (isGoldRank) {
+    if (isPlatRank) {
       return Container(
         padding: const EdgeInsets.all(1.2),
         decoration: BoxDecoration(
@@ -83,15 +91,15 @@ class RatingBadge extends StatelessWidget {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              Color(0xFF6BAFF7),
-              Color(0xFF1D5FA8),
+              Color(0xFFF5FAFF),
+              Color(0xFFA9C5E6),
               Color(0xFF4A93E2),
-              Color(0xFF13427A),
+              Color(0xFFD6E8FF),
             ],
           ),
           boxShadow: const [
             BoxShadow(
-              color: Color(0x441D5FA8),
+              color: Color(0x444A93E2),
               blurRadius: 6,
               offset: Offset(0, 1),
             ),
@@ -108,9 +116,9 @@ class RatingBadge extends StatelessWidget {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                Color(0xFF14355C),
-                Color(0xFF0C203A),
-                Color(0xFF102A4A),
+                Color(0xFF1A2D46),
+                Color(0xFF0E1826),
+                Color(0xFF14243B),
               ],
             ),
           ),
@@ -120,7 +128,7 @@ class RatingBadge extends StatelessWidget {
               Icon(
                 style.icon,
                 size: compact ? 12 : 14,
-                color: const Color(0xFFBFE0FF),
+                color: const Color(0xFFEBF4FF),
               ),
               const SizedBox(width: 4),
               Flexible(
@@ -131,7 +139,7 @@ class RatingBadge extends StatelessWidget {
                   style: TextStyle(
                     fontSize: compact ? 10.5 : 12,
                     fontWeight: FontWeight.w800,
-                    color: const Color(0xFFDCEEFF),
+                    color: const Color(0xFFF0F6FF),
                     height: 1.15,
                     letterSpacing: 0.4,
                   ),
@@ -409,7 +417,7 @@ class _QuickScorePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = RatingStyle.forScore(score);
-    final label = score == 10.0 ? '10 Gold' : score.toStringAsFixed(score % 1 == 0 ? 0 : 1);
+    final label = score == 10.0 ? '10 Plat' : score.toStringAsFixed(score % 1 == 0 ? 0 : 1);
     return InkWell(
       borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
       onTap: onTap,

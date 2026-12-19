@@ -89,16 +89,17 @@ class TierBadge extends StatelessWidget {
   final bool compact;
 
   Color get _color => switch (tier.canonical) {
-        TierRank.goat => AppColors.rankGoldDeepBlueBright,
-        TierRank.s => AppColors.rankSilver,
-        TierRank.a => AppColors.rankBronze,
+        TierRank.goat => AppColors.platinumHighlight,
+        TierRank.s => AppColors.gold,
+        TierRank.a => AppColors.rankSilver,
+        TierRank.b => AppColors.rankBronze,
         _ => AppColors.rankCopper,
       };
 
   @override
   Widget build(BuildContext context) {
-    final isGoldRank = tier.canonical == TierRank.goat;
-    if (isGoldRank) {
+    final isPlatRank = tier.canonical == TierRank.goat;
+    if (isPlatRank) {
       return Container(
         padding: const EdgeInsets.all(1.2),
         decoration: BoxDecoration(
@@ -107,15 +108,15 @@ class TierBadge extends StatelessWidget {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              Color(0xFF6BAFF7),
-              Color(0xFF1D5FA8),
+              Color(0xFFF5FAFF),
+              Color(0xFFA9C5E6),
               Color(0xFF4A93E2),
-              Color(0xFF13427A),
+              Color(0xFFD6E8FF),
             ],
           ),
           boxShadow: const [
             BoxShadow(
-              color: Color(0x441D5FA8),
+              color: Color(0x444A93E2),
               blurRadius: 6,
               offset: Offset(0, 1),
             ),
@@ -132,9 +133,9 @@ class TierBadge extends StatelessWidget {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                Color(0xFF14355C),
-                Color(0xFF0C203A),
-                Color(0xFF102A4A),
+                Color(0xFF1A2D46),
+                Color(0xFF0E1826),
+                Color(0xFF14243B),
               ],
             ),
           ),
@@ -144,7 +145,7 @@ class TierBadge extends StatelessWidget {
               Icon(
                 Icons.workspace_premium_rounded,
                 size: compact ? 12 : 14,
-                color: const Color(0xFFBFE0FF),
+                color: const Color(0xFFEBF4FF),
               ),
               const SizedBox(width: 3),
               Text(
@@ -152,7 +153,7 @@ class TierBadge extends StatelessWidget {
                 style: TextStyle(
                   fontSize: compact ? 10.5 : 12,
                   fontWeight: FontWeight.w800,
-                  color: const Color(0xFFDCEEFF),
+                  color: const Color(0xFFF0F6FF),
                   height: 1.15,
                   letterSpacing: 0.4,
                 ),

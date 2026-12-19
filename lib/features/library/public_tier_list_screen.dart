@@ -28,9 +28,10 @@ class _PublicTierListScreenState extends State<PublicTierListScreen> {
   }
 
   Color _tierColor(TierRank tier) => switch (tier.canonical) {
-        TierRank.goat => AppColors.rankGoldDeepBlueBright,
-        TierRank.s => AppColors.rankSilver,
-        TierRank.a => AppColors.rankBronze,
+        TierRank.goat => AppColors.platinumHighlight,
+        TierRank.s => AppColors.gold,
+        TierRank.a => AppColors.rankSilver,
+        TierRank.b => AppColors.rankBronze,
         _ => AppColors.rankCopper,
       };
 

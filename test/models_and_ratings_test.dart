@@ -268,23 +268,23 @@ void main() {
       expect(bundle.gamesForTier(TierRank.goat).map((g) => g.game.title), ['Elden Ring']);
     });
 
-    test('TierRank.fromRating maps 1-2 Copper, 3-5 Bronze, 6-9 Silver, 10+ Gold', () {
+    test('TierRank.fromRating maps Plat, Gold, Silver, Bronze, Copper', () {
       expect(TierRank.fromRating(null), isNull);
       expect(TierRank.fromRating(10.0), TierRank.goat);
-      expect(TierRank.fromRating(10.0)?.displayName, 'Gold');
+      expect(TierRank.fromRating(10.0)?.displayName, 'Plat');
       expect(TierRank.fromRating(9.5), TierRank.s);
-      expect(TierRank.fromRating(9.0), TierRank.s);
-      expect(TierRank.fromRating(6.5), TierRank.s);
-      expect(TierRank.fromRating(6.5)?.displayName, 'Silver');
-      expect(TierRank.fromRating(5.5), TierRank.a);
-      expect(TierRank.fromRating(4.0), TierRank.a);
-      expect(TierRank.fromRating(3.0)?.displayName, 'Bronze');
-      expect(TierRank.fromRating(2.0), TierRank.b);
-      expect(TierRank.fromRating(1.0)?.displayName, 'Copper');
-      expect(TierRank.fromString('GOLD'), TierRank.goat);
-      expect(TierRank.fromString('SILVER'), TierRank.s);
-      expect(TierRank.fromString('BRONZE'), TierRank.a);
-      expect(TierRank.fromString('COPPER'), TierRank.b);
+      expect(TierRank.fromRating(9.0)?.displayName, 'Gold');
+      expect(TierRank.fromRating(8.0), TierRank.a);
+      expect(TierRank.fromRating(7.5)?.displayName, 'Silver');
+      expect(TierRank.fromRating(6.5), TierRank.b);
+      expect(TierRank.fromRating(5.5)?.displayName, 'Bronze');
+      expect(TierRank.fromRating(4.0), TierRank.c);
+      expect(TierRank.fromRating(2.0)?.displayName, 'Copper');
+      expect(TierRank.fromString('PLAT'), TierRank.goat);
+      expect(TierRank.fromString('GOLD'), TierRank.s);
+      expect(TierRank.fromString('SILVER'), TierRank.a);
+      expect(TierRank.fromString('BRONZE'), TierRank.b);
+      expect(TierRank.fromString('COPPER'), TierRank.c);
     });
 
     test('RatingComparisonEntry requires >= 3 ratings for community average', () {
