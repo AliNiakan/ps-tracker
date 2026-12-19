@@ -324,11 +324,17 @@ class _WrappedScreenState extends ConsumerState<WrappedScreen> {
                                     color: AppColors.psBlueBright,
                                     compact: true,
                                   ),
-                                  const Spacer(),
-                                  Text(
-                                    ownerName,
-                                    style:
-                                        Theme.of(context).textTheme.titleMedium,
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      ownerName,
+                                      textAlign: TextAlign.right,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleMedium,
+                                    ),
                                   ),
                                 ],
                               ),

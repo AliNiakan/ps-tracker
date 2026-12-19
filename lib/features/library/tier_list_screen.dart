@@ -330,12 +330,16 @@ class _TierListScreenState extends ConsumerState<TierListScreen> {
                         children: [
                           Row(
                             children: [
-                              Text(
-                                'Unranked Library Games (${unranked.length})',
-                                style: Theme.of(context).textTheme.titleMedium,
+                              Expanded(
+                                child: Text(
+                                  'Unranked Library Games (${unranked.length})',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.titleMedium,
+                                ),
                               ),
-                              const Spacer(),
-                              if (hovering)
+                              if (hovering) ...[
+                                const SizedBox(width: 8),
                                 const Text(
                                   'Drop to unrank',
                                   style: TextStyle(
@@ -344,6 +348,7 @@ class _TierListScreenState extends ConsumerState<TierListScreen> {
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
+                              ],
                             ],
                           ),
                           if (unranked.isNotEmpty) ...[
