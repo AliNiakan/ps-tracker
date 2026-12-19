@@ -77,7 +77,7 @@ class RatingBadge extends StatelessWidget {
     final style = RatingStyle.forScore(rating);
     final isPlatRank = rating >= 10.0;
     final text = isPlatRank
-        ? (compact ? '10 Plat' : '10.0 • Plat')
+        ? (compact ? '10' : '10.0 • Plat')
         : (showLabel
             ? '${rating.toStringAsFixed(1)} • ${style.label}'
             : rating.toStringAsFixed(1));
@@ -173,10 +173,9 @@ class RatingBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            style.icon,
-            size: compact ? 12 : 14,
-            color: style.color,
+          TierRankIcon(
+            tier: style.tier,
+            size: compact ? 14 : 16,
           ),
           const SizedBox(width: 4),
           Flexible(

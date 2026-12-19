@@ -984,12 +984,6 @@ class _LibraryGameCard extends StatelessWidget {
                     overlay: true,
                   ),
                 ),
-                if (ug.effectiveTier != null)
-                  Positioned(
-                    top: 6,
-                    right: 6,
-                    child: TierBadge(tier: ug.effectiveTier!, compact: true),
-                  ),
               ],
             ),
           ),

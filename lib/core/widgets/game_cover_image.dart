@@ -41,6 +41,10 @@ class GameCoverImage extends StatelessWidget {
   final List<int>? gotyYears;
   final int? memCacheWidth;
 
+  /// Always true in production; set false in widget tests so `pumpAndSettle()`
+  /// does not wait on the infinite rotating Platinum border loop.
+  static bool enableAmbientShimmer = true;
+
   TrophyBorderTier get _resolvedBorder =>
       trophyBorder ??
       (isPlatinum ? TrophyBorderTier.platinum : TrophyBorderTier.none);
@@ -261,18 +265,13 @@ class _PlatinumBorderFrameState extends State<_PlatinumBorderFrame>
     with SingleTickerProviderStateMixin {
   AnimationController? _controller;
 
-  static bool get _canRunAmbientShimmer {
-    final name = WidgetsBinding.instance.runtimeType.toString();
-    return name.contains('WidgetsFlutterBinding') && !name.contains('Test');
-  }
-
   @override
   void initState() {
     super.initState();
-    if (_canRunAmbientShimmer) {
+    if (GameCoverImage.enableAmbientShimmer) {
       _controller = AnimationController(
         vsync: this,
-        duration: const Duration(milliseconds: 2800),
+        duration: const Duration(milliseconds: 2600),
       )..repeat();
     }
   }

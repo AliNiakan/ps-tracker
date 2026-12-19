@@ -175,6 +175,10 @@ class PlatinumCollectionFrame extends StatefulWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
 
+  /// Always true in production; set false in widget tests so `pumpAndSettle()`
+  /// does not wait on the infinite rotating frame animation.
+  static bool enableAmbientShimmer = true;
+
   @override
   State<PlatinumCollectionFrame> createState() =>
       _PlatinumCollectionFrameState();
@@ -184,16 +188,11 @@ class _PlatinumCollectionFrameState extends State<PlatinumCollectionFrame>
     with SingleTickerProviderStateMixin {
   AnimationController? _shimmerCtrl;
 
-  static bool get _canAnimateAmbient {
-    final name = WidgetsBinding.instance.runtimeType.toString();
-    return name.contains('WidgetsFlutterBinding') && !name.contains('Test');
-  }
-
   bool get _shouldAnimate {
     final level = PlatinumCollectionLevel.fromCount(widget.platinumCount);
     return (level == PlatinumCollectionLevel.platinum ||
             level == PlatinumCollectionLevel.legendary) &&
-        _canAnimateAmbient;
+        PlatinumCollectionFrame.enableAmbientShimmer;
   }
 
   @override

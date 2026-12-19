@@ -32,6 +32,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   setUp(() {
     GoogleFonts.config.allowRuntimeFetching = false;
+    GameCoverImage.enableAmbientShimmer = false;
+    PlatinumCollectionFrame.enableAmbientShimmer = false;
     SharedPreferences.setMockInitialValues({});
   });
 
