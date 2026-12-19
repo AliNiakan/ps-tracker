@@ -903,9 +903,9 @@ class _CoverFallbackBanner extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            Color(0xFF101929),
-            Color(0xFF13151B),
-            Color(0xFF1A1E28),
+            Color(0xFF17171B),
+            Color(0xFF121215),
+            Color(0xFF1C1C22),
           ],
         ),
       ),

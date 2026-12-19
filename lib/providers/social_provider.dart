@@ -97,6 +97,7 @@ class SocialController extends StateNotifier<SocialState> {
   final AuthState _auth;
   RealtimeChannel? _notifChannel;
   static const int _pageSize = 20;
+  Future<void>? _loadInFlight;
 
   String get _uid => _auth.userId ?? '';
 
@@ -163,11 +164,20 @@ class SocialController extends StateNotifier<SocialState> {
         .subscribe();
   }
 
-  Future<void> loadAll() async {
+  Future<void> loadAll() {
+    return _loadInFlight ??= _performLoadAll().whenComplete(() {
+      _loadInFlight = null;
+    });
+  }
+
+  Future<void> _performLoadAll() async {
     final client = SupabaseService.instance.client;
     if (client == null || !_auth.isAuthenticated) return;
 
-    state = state.copyWith(isLoading: true, clearError: true);
+    state = state.copyWith(
+      isLoading: state.activities.isEmpty && state.friends.isEmpty,
+      clearError: true,
+    );
     try {
       final results = await Future.wait([
         client
@@ -244,14 +254,16 @@ class SocialController extends StateNotifier<SocialState> {
           .map((e) => (e as Map<String, dynamic>)['blocked_id'].toString())
           .toList();
 
-      final activities = (results[3] as List<dynamic>)
+      final rawActivities = (results[3] as List<dynamic>)
           .map((e) => SocialActivity.fromJson(e as Map<String, dynamic>))
           .toList();
+      final activities = await _hydrateActivityAuthors(client, rawActivities);
 
       final notifications = (results[4] as List<dynamic>)
           .map((e) => AppNotification.fromJson(e as Map<String, dynamic>))
           .toList();
 
+      if (!mounted) return;
       state = state.copyWith(
         isLoading: false,
         friends: friends,
@@ -270,6 +282,48 @@ class SocialController extends StateNotifier<SocialState> {
     }
   }
 
+  Future<List<SocialActivity>> _hydrateActivityAuthors(
+    SupabaseClient client,
+    List<SocialActivity> raw,
+  ) async {
+    final missingIds = raw
+        .where((a) => a.author == null && a.userId.isNotEmpty)
+        .map((a) => a.userId)
+        .toSet()
+        .toList();
+    if (missingIds.isEmpty) return raw;
+
+    try {
+      final rows = await client
+          .from('profiles')
+          .select()
+          .inFilter('id', missingIds);
+      final map = <String, UserProfile>{};
+      for (final row in (rows as List<dynamic>)) {
+        final p = UserProfile.fromJson(row as Map<String, dynamic>);
+        map[p.id] = p;
+      }
+      return raw
+          .map((a) => a.author == null && map.containsKey(a.userId)
+              ? SocialActivity(
+                  id: a.id,
+                  userId: a.userId,
+                  activityType: a.activityType,
+                  summary: a.summary,
+                  createdAt: a.createdAt,
+                  gameId: a.gameId,
+                  visibility: a.visibility,
+                  author: map[a.userId],
+                  gameCoverUrl: a.gameCoverUrl,
+                  metadata: a.metadata,
+                )
+              : a)
+          .toList();
+    } catch (_) {
+      return raw;
+    }
+  }
+
   Future<void> loadMoreActivities() async {
     final client = SupabaseService.instance.client;
     if (client == null || !_auth.isAuthenticated || !state.hasMoreActivities) {
@@ -283,9 +337,10 @@ class SocialController extends StateNotifier<SocialState> {
         .order('created_at', ascending: false)
         .range(start, start + _pageSize - 1);
 
-    final next = (rows as List<dynamic>)
+    final rawNext = (rows as List<dynamic>)
         .map((e) => SocialActivity.fromJson(e as Map<String, dynamic>))
         .toList();
+    final next = await _hydrateActivityAuthors(client, rawNext);
 
     state = state.copyWith(
       activities: [...state.activities, ...next],

@@ -604,12 +604,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton(
+        tooltip: 'Add Game',
         onPressed: _showAddGameDialog,
         backgroundColor: AppColors.psBlue,
         foregroundColor: AppColors.textPrimary,
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Add Game'),
+        child: const Icon(Icons.add_rounded),
       ),
     );
   }

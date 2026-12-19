@@ -46,4 +46,14 @@ class DateFormatters {
     if (rem == 0) return '${hours}h';
     return '${hours}h ${rem}m';
   }
+
+  /// Compact playtime format for tight mobile metric cells (never truncates).
+  static String formatPlaytimeCompact(int? minutes) {
+    if (minutes == null || minutes <= 0) return '—';
+    if (minutes < 60) return '${minutes}m';
+    final hours = minutes / 60;
+    if (hours >= 10) return '${hours.round()}h';
+    final rounded = (hours * 10).round() / 10;
+    return rounded % 1 == 0 ? '${rounded.toInt()}h' : '${rounded}h';
+  }
 }

@@ -4,8 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:ps_tracker/core/theme/app_colors.dart';
 import 'package:ps_tracker/core/theme/app_theme.dart';
+import 'package:ps_tracker/core/utils/date_formatters.dart';
 import 'package:ps_tracker/core/utils/trailer_launcher.dart';
 import 'package:ps_tracker/core/widgets/game_cover_image.dart';
+import 'package:ps_tracker/core/widgets/platinum_rank.dart';
 import 'package:ps_tracker/core/widgets/ps_badge.dart';
 import 'package:ps_tracker/core/widgets/rating_display.dart';
 import 'package:ps_tracker/features/auth/auth_controller.dart';
@@ -24,6 +26,7 @@ import 'package:ps_tracker/models/user_game.dart';
 import 'package:ps_tracker/providers/library_provider.dart';
 import 'package:ps_tracker/providers/profile_provider.dart';
 import 'package:ps_tracker/providers/social_provider.dart';
+import 'package:ps_tracker/services/tier_share_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -647,6 +650,145 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Cover Image'), findsOneWidget);
     expect(find.text('Save Changes'), findsOneWidget);
+    await tester.binding.setSurfaceSize(null);
+  });
+
+  test('PlatinumRank and PlatinumCollectionLevel thresholds match specification',
+      () {
+    expect(PlatinumRank.fromCount(0), PlatinumRank.unranked);
+    expect(PlatinumRank.fromCount(1), PlatinumRank.copper);
+    expect(PlatinumRank.fromCount(2), PlatinumRank.copper);
+    expect(PlatinumRank.fromCount(3), PlatinumRank.bronze);
+    expect(PlatinumRank.fromCount(5), PlatinumRank.bronze);
+    expect(PlatinumRank.fromCount(6), PlatinumRank.silver);
+    expect(PlatinumRank.fromCount(9), PlatinumRank.silver);
+    expect(PlatinumRank.fromCount(10), PlatinumRank.gold);
+    expect(PlatinumRank.fromCount(42), PlatinumRank.gold);
+
+    expect(PlatinumCollectionLevel.fromCount(0), PlatinumCollectionLevel.basic);
+    expect(PlatinumCollectionLevel.fromCount(1), PlatinumCollectionLevel.bronze);
+    expect(PlatinumCollectionLevel.fromCount(9), PlatinumCollectionLevel.bronze);
+    expect(
+      PlatinumCollectionLevel.fromCount(10),
+      PlatinumCollectionLevel.silver,
+    );
+    expect(
+      PlatinumCollectionLevel.fromCount(19),
+      PlatinumCollectionLevel.silver,
+    );
+    expect(PlatinumCollectionLevel.fromCount(20), PlatinumCollectionLevel.gold);
+    expect(PlatinumCollectionLevel.fromCount(39), PlatinumCollectionLevel.gold);
+    expect(
+      PlatinumCollectionLevel.fromCount(40),
+      PlatinumCollectionLevel.platinum,
+    );
+    expect(
+      PlatinumCollectionLevel.fromCount(49),
+      PlatinumCollectionLevel.platinum,
+    );
+    expect(
+      PlatinumCollectionLevel.fromCount(50),
+      PlatinumCollectionLevel.legendary,
+    );
+  });
+
+  test('DateFormatters.formatPlaytimeCompact avoids verbose mobile overflow', () {
+    expect(DateFormatters.formatPlaytimeCompact(null), '—');
+    expect(DateFormatters.formatPlaytimeCompact(0), '—');
+    expect(DateFormatters.formatPlaytimeCompact(45), '45m');
+    expect(DateFormatters.formatPlaytimeCompact(270), '4.5h');
+    expect(DateFormatters.formatPlaytimeCompact(8520), '142h');
+  });
+
+  test('TierShareService generates secure token and shareable URL', () {
+    final t1 = TierShareService.generateShareToken();
+    final t2 = TierShareService.generateShareToken();
+    expect(t1.length, 24);
+    expect(t1, isNot(equals(t2)));
+    expect(
+      TierShareService.buildPublicShareUrl(t1),
+      contains('#/shared-tier-list/$t1'),
+    );
+  });
+
+  test('WrappedRecapData strictly scopes yearly ratings to selected year', () {
+    final lib = LibraryState(
+      games: [
+        UserGame(
+          id: 'old-rated',
+          userId: 'u1',
+          gameId: 'g-old',
+          game: const Game(id: 'g-old', title: 'Old Game'),
+          status: GameStatus.platinumed,
+          earnedPlatinum: 1,
+          numericRating: 10.0,
+          lastPlayedAt: DateTime(2025, 6, 10),
+          updatedAt: DateTime(2024, 5, 1),
+        ),
+        UserGame(
+          id: 'new-played',
+          userId: 'u1',
+          gameId: 'g-new',
+          game: const Game(id: 'g-new', title: 'Current Year Game'),
+          status: GameStatus.playing,
+          numericRating: 9.0,
+          lastPlayedAt: DateTime(2025, 11, 2),
+          updatedAt: DateTime(2025, 11, 2),
+        ),
+      ],
+    );
+    final recap2025 = WrappedRecapData.forYear(lib, 2025);
+    expect(
+      recap2025.highestRatedGames.map((g) => g.game.title).toList(),
+      ['Current Year Game'],
+    );
+  });
+
+  testWidgets('FriendProfileScreen Explore all opens friend Platinum explorer',
+      (tester) async {
+    const bundle = FriendProfileBundle(
+      profile: UserProfile(
+        id: 'f-exp',
+        username: 'plat_explorer',
+        displayName: 'Plat Explorer',
+      ),
+      games: [
+        UserGame(
+          id: 'ug-p1',
+          userId: 'f-exp',
+          gameId: 'g-p1',
+          game: Game(id: 'g-p1', title: 'Returnal'),
+          status: GameStatus.platinumed,
+          earnedPlatinum: 1,
+          trophyProgress: 100,
+          isPsnVerified: true,
+        ),
+      ],
+    );
+
+    await tester.binding.setSurfaceSize(const Size(412, 892));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          libraryProvider.overrideWith(
+            (ref) => _SeededLibraryController(const LibraryState()),
+          ),
+          socialProvider.overrideWith((ref) => _FakeSocialController(bundle)),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.darkTheme(),
+          home: const FriendProfileScreen(userId: 'f-exp'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Explore all →'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text("Plat Explorer's Collection"), findsOneWidget);
+    expect(find.text('Returnal'), findsOneWidget);
     await tester.binding.setSurfaceSize(null);
   });
 }

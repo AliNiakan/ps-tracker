@@ -835,12 +835,11 @@ class _FeaturedGameSpotlight extends StatelessWidget {
                               : Theme.of(context).textTheme.headlineSmall,
                         ),
                         const SizedBox(height: 4),
-                        Text(
-                          '${userGame.platform} • ${userGame.effectiveStatus.label}'
-                          '${lastDate != null ? ' • ${DateFormatters.relativeTime(lastDate)}' : ''}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall,
+                        GameMetaIconsRow(
+                          platform: userGame.platform,
+                          isPlatinum: userGame.isPlatinum,
+                          playtimeMinutes: userGame.playtimeMinutes,
+                          lastPlayedAt: lastDate,
                         ),
                         const SizedBox(height: 12),
                         Row(
@@ -1147,7 +1146,7 @@ class _TrophyProgressSection extends StatelessWidget {
         if (nearCompletion.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.md),
           const Text(
-            'NEAR PLATINUM (75%+)',
+            'NEAR PLATINUM',
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w700,

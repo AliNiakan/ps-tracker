@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
-import '../../core/utils/date_formatters.dart';
 import '../../core/widgets/game_cover_image.dart';
+import '../../core/widgets/platinum_rank.dart';
 import '../../core/widgets/ps_avatar.dart';
 import '../../core/widgets/ps_badge.dart';
 import '../../core/widgets/ps_card.dart';
@@ -47,8 +47,6 @@ class ProfileScreen extends ConsumerWidget {
 
     final platinumGames =
         libraryState.games.where((g) => g.isPlatinum).toList();
-    final playingCount =
-        libraryState.games.where((g) => g.isCurrentlyPlaying).length;
     final topRatedGames = libraryState.games
         .where((g) => g.numericRating != null)
         .toList()
@@ -57,6 +55,7 @@ class ProfileScreen extends ConsumerWidget {
         libraryState.gotyList.isEmpty ? null : libraryState.gotyList.first;
     final platDisplay =
         psn != null ? psn.platinumCount : libraryState.platinumGameCount;
+    final platRank = PlatinumRank.fromCount(platDisplay);
 
     final tierCounts = {
       for (final t in TierRank.values)
@@ -68,6 +67,7 @@ class ProfileScreen extends ConsumerWidget {
         final db = b.lastPlayedAt ?? b.updatedAt ?? DateTime(1990);
         return db.compareTo(da);
       });
+    final lastPlayedGame = recentGames.isNotEmpty ? recentGames.first : null;
 
     return Scaffold(
       appBar: AppBar(
@@ -225,13 +225,17 @@ class ProfileScreen extends ConsumerWidget {
                                       children: [
                                         if (psn != null)
                                           Text(
-                                            'PSN Trophy Level ${psn.trophyLevel}',
+                                            'PSN Lv.${psn.trophyLevel}',
                                             style: const TextStyle(
                                               fontSize: 12.5,
                                               fontWeight: FontWeight.w600,
                                               color: AppColors.psBlueBright,
                                             ),
                                           ),
+                                        PlatinumRankBadge(
+                                          platinumCount: platDisplay,
+                                          compact: true,
+                                        ),
                                         if (auth.isLocalPreview)
                                           Text(
                                             'Local Device Mode',
@@ -315,19 +319,21 @@ class ProfileScreen extends ConsumerWidget {
                           width: 1, height: 28, color: AppColors.border),
                       Expanded(
                         child: _ProfileLedgerCell(
-                          value: '$playingCount',
-                          label: 'Playing',
-                          valueColor: AppColors.psBlueBright,
-                          onTap: () => context.go('/library'),
+                          value: '$platDisplay',
+                          label: 'Platinums',
+                          valueColor: AppColors.platinum,
+                          onTap: () => context.push('/trophy-room'),
                         ),
                       ),
                       Container(
                           width: 1, height: 28, color: AppColors.border),
                       Expanded(
                         child: _ProfileLedgerCell(
-                          value: '$platDisplay',
-                          label: 'Platinums',
-                          valueColor: AppColors.platinum,
+                          value: platRank == PlatinumRank.unranked
+                              ? '—'
+                              : platRank.label,
+                          label: 'Rank',
+                          valueColor: platRank.color,
                           onTap: () => context.push('/trophy-room'),
                         ),
                       ),
@@ -387,7 +393,7 @@ class ProfileScreen extends ConsumerWidget {
                   ),
                 ],
 
-                // 4. Platinum Collection Showcase
+                // 4. Platinum Collection Showcase with Achievement Rank Frame
                 if (platinumGames.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.xl),
                   _ProfileSectionHeader(
@@ -396,19 +402,82 @@ class ProfileScreen extends ConsumerWidget {
                     onAction: () => context.push('/trophy-room'),
                   ),
                   const SizedBox(height: AppSpacing.sm),
-                  SizedBox(
-                    height: 184,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: platinumGames.take(12).length,
-                      separatorBuilder: (_, __) => const SizedBox(width: 12),
-                      itemBuilder: (context, idx) {
-                        final ug = platinumGames[idx];
-                        return _ProfilePosterCard(
-                          ug: ug,
-                          gotyYears: libraryState.gotyYearsFor(ug.gameId),
-                        );
-                      },
+                  PlatinumCollectionFrame(
+                    platinumCount: platDisplay,
+                    child: SizedBox(
+                      height: 184,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: platinumGames.take(12).length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 12),
+                        itemBuilder: (context, idx) {
+                          final ug = platinumGames[idx];
+                          return _ProfilePosterCard(
+                            ug: ug,
+                            gotyYears: libraryState.gotyYearsFor(ug.gameId),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ],
+
+                // 4b. Last Played Spotlight (never displays library count as Playing)
+                if (lastPlayedGame != null) ...[
+                  const SizedBox(height: AppSpacing.xl),
+                  PsCard(
+                    onTap: () => context.push(
+                      '/game/${lastPlayedGame.gameId}',
+                      extra: lastPlayedGame,
+                    ),
+                    child: Row(
+                      children: [
+                        GameCoverImage(
+                          title: lastPlayedGame.game.title,
+                          coverUrl: lastPlayedGame.game.coverUrl,
+                          width: 58,
+                          height: 78,
+                          trophyBorder: lastPlayedGame.trophyBorderTier,
+                          gotyYears:
+                              libraryState.gotyYearsFor(lastPlayedGame.gameId),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'LAST PLAYED',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 1.0,
+                                  color: AppColors.textMuted,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                lastPlayedGame.game.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              const SizedBox(height: 6),
+                              GameMetaIconsRow(
+                                platform: lastPlayedGame.platform,
+                                isPlatinum: lastPlayedGame.isPlatinum,
+                                playtimeMinutes: lastPlayedGame.playtimeMinutes,
+                                lastPlayedAt: lastPlayedGame.lastPlayedAt,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          size: 18,
+                          color: AppColors.textMuted,
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -680,12 +749,13 @@ class ProfileScreen extends ConsumerWidget {
                                               .textTheme
                                               .titleSmall,
                                         ),
-                                        Text(
-                                          '${ug.platform} • ${ug.trophyProgress}%'
-                                          '${ug.lastPlayedAt != null ? ' • ${DateFormatters.relativeTime(ug.lastPlayedAt)}' : ''}',
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodySmall,
+                                        const SizedBox(height: 3),
+                                        GameMetaIconsRow(
+                                          platform: ug.platform,
+                                          isPlatinum: ug.isPlatinum,
+                                          playtimeMinutes: ug.playtimeMinutes,
+                                          lastPlayedAt: ug.lastPlayedAt,
+                                          trailingText: '${ug.trophyProgress}%',
                                         ),
                                       ],
                                     ),
@@ -788,9 +858,9 @@ class _DefaultProfileBackdrop extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            Color(0xFF101824),
-            Color(0xFF12151C),
-            Color(0xFF0C1A2E),
+            Color(0xFF19191E),
+            Color(0xFF121215),
+            Color(0xFF1B1C22),
           ],
         ),
       ),

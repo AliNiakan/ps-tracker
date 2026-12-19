@@ -71,16 +71,25 @@ class ProfileController extends StateNotifier<ProfileState> {
   final AuthState _auth;
   final _cache = LocalCacheService.instance;
   final _psnService = PsnService();
+  Future<void>? _loadInFlight;
 
   String get _uid => _auth.userId ?? AuthController.localPreviewUserId;
   String get _cacheKey => 'profile_bundle_$_uid';
 
-  Future<void> load() async {
-    state = state.copyWith(isLoading: true, clearError: true);
+  Future<void> load() {
+    return _loadInFlight ??= _performLoad().whenComplete(() {
+      _loadInFlight = null;
+    });
+  }
+
+  Future<void> _performLoad() async {
+    state = state.copyWith(isLoading: state.profile == null, clearError: true);
 
     final cached = await _cache.readJson(_cacheKey);
+    if (!mounted) return;
     if (cached is Map<String, dynamic>) {
       state = state.copyWith(
+        isLoading: false,
         profile: cached['profile'] is Map<String, dynamic>
             ? UserProfile.fromJson(cached['profile'] as Map<String, dynamic>)
             : _defaultProfile(),
@@ -139,6 +148,7 @@ class ProfileController extends StateNotifier<ProfileState> {
         final autoSync = prefsRes?['auto_sync_psn'] == true;
         final interval = (prefsRes?['sync_interval_hours'] as num?)?.toInt() ?? 12;
 
+        if (!mounted) return;
         state = ProfileState(
           isLoading: false,
           profile: profile,

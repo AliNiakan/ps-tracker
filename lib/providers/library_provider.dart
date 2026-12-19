@@ -141,13 +141,25 @@ class LibraryController extends StateNotifier<LibraryState> {
   final _cache = LocalCacheService.instance;
   static const _uuid = Uuid();
   final Set<String> _manualStatusGameIds = {};
+  Future<void>? _loadInFlight;
 
   String get _uid => _auth.userId ?? AuthController.localPreviewUserId;
   String get _cacheKey => 'library_bundle_$_uid';
 
-  Future<void> load() async {
-    state = state.copyWith(isLoading: true, clearError: true);
+  Future<void> load() {
+    return _loadInFlight ??= _performLoad().whenComplete(() {
+      _loadInFlight = null;
+    });
+  }
+
+  Future<void> _performLoad() async {
+    state = state.copyWith(isLoading: state.games.isEmpty, clearError: true);
     await _loadFromCache();
+    if (!mounted) return;
+    // Render cached library immediately while cloud queries refresh in parallel.
+    if (state.games.isNotEmpty) {
+      state = state.copyWith(isLoading: false);
+    }
 
     final client = SupabaseService.instance.client;
     if (client != null && _auth.isAuthenticated) {
@@ -196,6 +208,7 @@ class LibraryController extends StateNotifier<LibraryState> {
           return ug;
         }).toList();
 
+        if (!mounted) return;
         state = LibraryState(
           isLoading: false,
           games: parsedGames,

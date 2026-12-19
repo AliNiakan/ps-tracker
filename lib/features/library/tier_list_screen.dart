@@ -1,6 +1,7 @@
-import 'dart:ui' as ui;
+﻿import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
@@ -13,12 +14,14 @@ import '../../core/widgets/rating_display.dart';
 import '../../models/user_game.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/profile_provider.dart';
+import '../../services/tier_share_service.dart';
+import '../auth/auth_controller.dart';
 
 enum _RatingSort {
   highest('Highest Rated'),
   lowest('Lowest Rated'),
   recentlyPlayed('Recently Played'),
-  titleAsc('Title A–Z');
+  titleAsc('Title Aâ€“Z');
 
   const _RatingSort(this.label);
   final String label;
@@ -79,7 +82,7 @@ class _TierListScreenState extends ConsumerState<TierListScreen> {
       );
       await Share.shareXFiles(
         [xFile],
-        subject: 'My PlayStation Tier List — PS Tracker',
+        subject: 'My PlayStation Tier List â€” PS Tracker',
       );
     } catch (e) {
       if (mounted) {
@@ -117,6 +120,44 @@ class _TierListScreenState extends ConsumerState<TierListScreen> {
     return rated;
   }
 
+  Future<void> _openShareLinkSheet() async {
+    final auth = ref.read(authControllerProvider);
+    final profile = ref.read(profileProvider);
+    final library = ref.read(libraryProvider);
+    final uid = auth.userId;
+
+    if (!auth.isAuthenticated || uid == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Sign in with Supabase to create a public share link.'),
+        ),
+      );
+      return;
+    }
+
+    final displayName = profile.psnAccount?.onlineId ??
+        profile.profile?.displayName ??
+        'PS Player';
+    final avatarUrl = (profile.profile?.avatarUrl?.isNotEmpty ?? false)
+        ? profile.profile!.avatarUrl
+        : profile.psnAccount?.avatarUrl;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.bgSecondary,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (ctx) => _PublicShareSheet(
+        userId: uid,
+        displayName: displayName,
+        avatarUrl: avatarUrl,
+        library: library,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final library = ref.watch(libraryProvider);
@@ -134,6 +175,11 @@ class _TierListScreenState extends ConsumerState<TierListScreen> {
       appBar: AppBar(
         title: const Text('Rankings'),
         actions: [
+          IconButton(
+            tooltip: 'Share public link',
+            onPressed: _openShareLinkSheet,
+            icon: const Icon(Icons.link_rounded, size: 20),
+          ),
           IconButton(
             tooltip: 'Refresh rankings',
             onPressed: library.isLoading
@@ -258,7 +304,7 @@ class _TierListScreenState extends ConsumerState<TierListScreen> {
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  '$ownerLabel • Tier List',
+                                  '$ownerLabel â€¢ Tier List',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: Theme.of(context)
@@ -381,24 +427,36 @@ class _TierListScreenState extends ConsumerState<TierListScreen> {
 
                 const SizedBox(height: AppSpacing.md),
 
-                OutlinedButton.icon(
-                  onPressed: (_exporting || rankedCount == 0)
-                      ? null
-                      : _exportTierListImage,
-                  icon: Icon(
-                    _exporting
-                        ? Icons.hourglass_top_rounded
-                        : Icons.ios_share_rounded,
-                    size: 18,
-                    color: rankedCount > 0
-                        ? AppColors.psBlueBright
-                        : AppColors.textMuted,
-                  ),
-                  label: Text(
-                    _exporting
-                        ? 'Exporting Tier List...'
-                        : 'Export Tier List as Image',
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: (_exporting || rankedCount == 0)
+                            ? null
+                            : _exportTierListImage,
+                        icon: Icon(
+                          _exporting
+                              ? Icons.hourglass_top_rounded
+                              : Icons.ios_share_rounded,
+                          size: 18,
+                          color: rankedCount > 0
+                              ? AppColors.psBlueBright
+                              : AppColors.textMuted,
+                        ),
+                        label: Text(
+                          _exporting ? 'Exporting...' : 'Export Image',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: _openShareLinkSheet,
+                        icon: const Icon(Icons.link_rounded, size: 18),
+                        label: const Text('Share Link'),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -420,7 +478,7 @@ class _TierListScreenState extends ConsumerState<TierListScreen> {
           icon: Icons.star_outline_rounded,
           title: 'No rated games yet',
           message:
-              'Open any game in your Library and score it 1–10 to build your ranked list.',
+              'Open any game in your Library and score it 1â€“10 to build your ranked list.',
           actionLabel: 'Open Library',
           onAction: () => context.go('/library'),
         ),
@@ -818,7 +876,7 @@ class _TierPosterTile extends StatelessWidget {
                 title: Text(ug.game.title),
                 subtitle: Text(
                   '${ug.platform}'
-                  '${ug.numericRating != null ? ' • ${ug.numericRating!.toStringAsFixed(1)}/10' : ''}',
+                  '${ug.numericRating != null ? ' â€¢ ${ug.numericRating!.toStringAsFixed(1)}/10' : ''}',
                 ),
                 trailing: TextButton(
                   onPressed: () {
@@ -887,8 +945,8 @@ class _TierPosterTile extends StatelessWidget {
     final tile = Tooltip(
       message: ug.numericRating != null
           ? '${ug.game.title} (${ug.numericRating!.toStringAsFixed(1)})'
-              '${hasGoty ? ' • GOTY ${gotyYears.join(', ')}' : ''}'
-          : '${ug.game.title}${hasGoty ? ' • GOTY ${gotyYears.join(', ')}' : ''}',
+              '${hasGoty ? ' â€¢ GOTY ${gotyYears.join(', ')}' : ''}'
+          : '${ug.game.title}${hasGoty ? ' â€¢ GOTY ${gotyYears.join(', ')}' : ''}',
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1064,8 +1122,8 @@ class _RatingLedgerRow extends StatelessWidget {
                   const SizedBox(height: 3),
                   Text(
                     '${ug.platform}'
-                    '${eff != GameStatus.none && eff != GameStatus.completed ? ' • ${eff.label}' : ''}'
-                    '${ug.trophyProgress > 0 ? ' • ${ug.trophyProgress}%' : ''}',
+                    '${eff != GameStatus.none && eff != GameStatus.completed ? ' â€¢ ${eff.label}' : ''}'
+                    '${ug.trophyProgress > 0 ? ' â€¢ ${ug.trophyProgress}%' : ''}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -1085,6 +1143,237 @@ class _RatingLedgerRow extends StatelessWidget {
               rating: ug.numericRating!,
               compact: true,
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PublicShareSheet extends StatefulWidget {
+  const _PublicShareSheet({
+    required this.userId,
+    required this.displayName,
+    required this.avatarUrl,
+    required this.library,
+  });
+
+  final String userId;
+  final String displayName;
+  final String? avatarUrl;
+  final LibraryState library;
+
+  @override
+  State<_PublicShareSheet> createState() => _PublicShareSheetState();
+}
+
+class _PublicShareSheetState extends State<_PublicShareSheet> {
+  SharedTierListRecord? _record;
+  bool _loading = true;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final rec = await TierShareService.fetchMyShare(widget.userId);
+      if (mounted) {
+        setState(() {
+          _record = rec;
+          _loading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error =
+              'Could not load sharing settings. Ensure migration 0007_public_tier_list_sharing.sql is applied in Supabase.';
+          _loading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _updateShare({
+    required bool isEnabled,
+    bool regenerate = false,
+  }) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final updated = await TierShareService.upsertShare(
+        userId: widget.userId,
+        ownerDisplayName: widget.displayName,
+        ownerAvatarUrl: widget.avatarUrl,
+        library: widget.library,
+        isEnabled: isEnabled,
+        existingToken: _record?.shareToken,
+        regenerateToken: regenerate,
+      );
+      if (mounted) {
+        setState(() {
+          _record = updated;
+          _busy = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = 'Failed to update share link: $e';
+          _busy = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _copyLink(String url) async {
+    await Clipboard.setData(ClipboardData(text: url));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Public Tier List link copied!')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isEnabled = _record?.isEnabled ?? false;
+    final url = (_record != null && isEnabled)
+        ? TierShareService.buildPublicShareUrl(_record!.shareToken)
+        : null;
+
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.md,
+          AppSpacing.md,
+          AppSpacing.lg,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  Icons.public_rounded,
+                  size: 20,
+                  color: AppColors.psBlueBright,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Share Public Tier List',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close_rounded, size: 20),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Only your Tier List snapshot (display name, covers, tiers, and ordering) is shared. Private profile details remain hidden.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 14),
+            if (_loading)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 24),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else ...[
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: isEnabled,
+                title: const Text('Enable Public Link'),
+                subtitle: Text(
+                  isEnabled
+                      ? 'Anyone with the link can view your Tier List.'
+                      : 'Private — only you can see your Tier List.',
+                ),
+                onChanged: _busy ? null : (v) => _updateShare(isEnabled: v),
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _error!,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.error,
+                  ),
+                ),
+              ],
+              if (url != null) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.bgElevated,
+                    borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: SelectableText(
+                    url,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: _busy ? null : () => _copyLink(url),
+                        icon: const Icon(Icons.copy_rounded, size: 16),
+                        label: const Text('Copy Link'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      onPressed: _busy
+                          ? null
+                          : () => _updateShare(isEnabled: true),
+                      icon: const Icon(Icons.sync_rounded, size: 16),
+                      label: const Text('Sync'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: _busy
+                        ? null
+                        : () => _updateShare(
+                              isEnabled: true,
+                              regenerate: true,
+                            ),
+                    icon: const Icon(Icons.refresh_rounded, size: 15),
+                    label: const Text('Regenerate Link (invalidates old URL)'),
+                  ),
+                ),
+              ],
+            ],
           ],
         ),
       ),

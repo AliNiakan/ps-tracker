@@ -8,6 +8,7 @@ import '../../features/discover/discover_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/library/game_detail_screen.dart';
 import '../../features/library/library_screen.dart';
+import '../../features/library/public_tier_list_screen.dart';
 import '../../features/library/tier_list_screen.dart';
 import '../../features/lists/cant_wait_for_screen.dart';
 import '../../features/lists/goals_screen.dart';
@@ -40,6 +41,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     initialLocation: '/home',
     redirect: (context, state) {
       if (authState.isLoading) return null;
+      final isPublicShare =
+          state.matchedLocation.startsWith('/shared-tier-list/');
+      if (isPublicShare) return null;
       final loggingIn = state.matchedLocation == '/auth';
       if (!authState.isSignedIn && !loggingIn) {
         return '/auth';
@@ -119,6 +123,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/tier-list',
         builder: (context, state) => const TierListScreen(),
+      ),
+      GoRoute(
+        path: '/shared-tier-list/:token',
+        builder: (context, state) => PublicTierListScreen(
+          shareToken: state.pathParameters['token'] ?? '',
+        ),
       ),
       GoRoute(
         path: '/trophy-room',

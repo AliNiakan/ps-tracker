@@ -4,12 +4,16 @@ import 'package:go_router/go_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/utils/date_formatters.dart';
+import '../../core/widgets/game_cover_image.dart';
 import '../../core/widgets/ps_avatar.dart';
 import '../../core/widgets/ps_badge.dart';
 import '../../core/widgets/ps_card.dart';
 import '../../core/widgets/ps_empty_state.dart';
 import '../../core/widgets/ps_skeleton.dart';
+import '../../core/widgets/trophy_icon.dart';
+import '../../models/game.dart';
 import '../../models/social.dart';
+import '../../models/user_game.dart';
 import '../../providers/social_provider.dart';
 import '../auth/auth_controller.dart';
 
@@ -196,34 +200,37 @@ class _SocialScreenState extends ConsumerState<SocialScreen> {
                     'Player';
                 final accent = _activityColor(act.activityType);
 
-                return InkWell(
-                  onTap: () => context.push('/user/${act.userId}'),
-                  borderRadius: BorderRadius.circular(6),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 12,
-                      horizontal: 4,
-                    ),
-                    decoration: const BoxDecoration(
-                      border:
-                          Border(bottom: BorderSide(color: AppColors.border)),
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        PsAvatar(
+                return Container(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 12,
+                    horizontal: 4,
+                  ),
+                  decoration: const BoxDecoration(
+                    border: Border(bottom: BorderSide(color: AppColors.border)),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      GestureDetector(
+                        onTap: () => context.push('/user/${act.userId}'),
+                        child: PsAvatar(
                           displayName: authorName,
                           imageUrl: act.author?.avatarUrl,
-                          radius: 19,
+                          radius: 20,
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: InkWell(
+                                    onTap: () =>
+                                        context.push('/user/${act.userId}'),
+                                    borderRadius: BorderRadius.circular(4),
                                     child: Text(
                                       authorName,
                                       maxLines: 1,
@@ -233,7 +240,18 @@ class _SocialScreenState extends ConsumerState<SocialScreen> {
                                           .titleMedium,
                                     ),
                                   ),
-                                  const SizedBox(width: 8),
+                                ),
+                                const SizedBox(width: 8),
+                                if (act.activityType ==
+                                    ActivityType.earnedPlatinum)
+                                  const Tooltip(
+                                    message: 'Earned Platinum',
+                                    child: TrophySvgIcon(
+                                      type: TrophyType.platinum,
+                                      size: 14,
+                                    ),
+                                  )
+                                else
                                   Container(
                                     width: 6,
                                     height: 6,
@@ -242,44 +260,55 @@ class _SocialScreenState extends ConsumerState<SocialScreen> {
                                       shape: BoxShape.circle,
                                     ),
                                   ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    act.activityType.label,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: accent,
-                                    ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  act.activityType.label,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: accent,
                                   ),
-                                ],
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                act.summary,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodyMedium
-                                    ?.copyWith(color: AppColors.textPrimary),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                DateFormatters.relativeTime(act.createdAt),
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ],
-                          ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              act.summary,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodyMedium
+                                  ?.copyWith(color: AppColors.textPrimary),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              DateFormatters.relativeTime(act.createdAt),
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 6),
-                        const Padding(
-                          padding: EdgeInsets.only(top: 10),
-                          child: Icon(
-                            Icons.chevron_right_rounded,
-                            size: 18,
-                            color: AppColors.textMuted,
+                      ),
+                      if (act.gameCoverUrl != null &&
+                          act.gameCoverUrl!.isNotEmpty) ...[
+                        const SizedBox(width: 10),
+                        InkWell(
+                          onTap: act.gameId != null
+                              ? () => context.push('/game/${act.gameId}')
+                              : () => context.push('/user/${act.userId}'),
+                          borderRadius: BorderRadius.circular(5),
+                          child: GameCoverImage(
+                            title: act.summary,
+                            coverUrl: act.gameCoverUrl,
+                            width: 40,
+                            height: 54,
+                            borderRadius: 5,
+                            trophyBorder:
+                                act.activityType == ActivityType.earnedPlatinum
+                                    ? TrophyBorderTier.platinum
+                                    : TrophyBorderTier.none,
                           ),
                         ),
                       ],
-                    ),
+                    ],
                   ),
                 );
               },

@@ -13,7 +13,9 @@ import '../../core/widgets/ps_badge.dart';
 import '../../core/widgets/ps_card.dart';
 import '../../core/widgets/ps_empty_state.dart';
 import '../../core/widgets/rating_display.dart';
+import '../../core/widgets/trophy_icon.dart';
 import '../../models/lists.dart';
+import '../../models/review.dart';
 import '../../models/user_game.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/profile_provider.dart';
@@ -44,11 +46,26 @@ class WrappedRecapData {
   static DateTime? _activityDate(UserGame g) =>
       g.lastPlayedAt ?? g.completedAt ?? g.updatedAt;
 
+  static bool _matchesReviewPeriod(
+    GameReview review, {
+    required int year,
+    int? month,
+  }) {
+    if (review.reviewedAt.year != year) return false;
+    if (month != null && review.reviewedAt.month != month) return false;
+    return true;
+  }
+
   static WrappedRecapData forYear(LibraryState library, int year) {
     final games = library.games.where((g) {
       final d = _activityDate(g);
       return d != null && d.year == year;
     }).toList();
+
+    final reviewedIdsInYear = library.reviews
+        .where((r) => _matchesReviewPeriod(r, year: year))
+        .map((r) => r.gameId)
+        .toSet();
 
     final completedGoals = library.goals
         .where((g) => g.isCompleted && g.completedAt?.year == year)
@@ -66,6 +83,8 @@ class WrappedRecapData {
       games: games,
       completedGoals: completedGoals,
       goty: goty,
+      reviewedIdsInPeriod: reviewedIdsInYear,
+      year: year,
     );
   }
 
@@ -79,6 +98,11 @@ class WrappedRecapData {
       return d != null && d.year == year && d.month == month;
     }).toList();
 
+    final reviewedIdsInMonth = library.reviews
+        .where((r) => _matchesReviewPeriod(r, year: year, month: month))
+        .map((r) => r.gameId)
+        .toSet();
+
     final completedGoals = library.goals
         .where((g) =>
             g.isCompleted &&
@@ -89,12 +113,18 @@ class WrappedRecapData {
     return _buildFromSubset(
       games: games,
       completedGoals: completedGoals,
+      reviewedIdsInPeriod: reviewedIdsInMonth,
+      year: year,
+      month: month,
     );
   }
 
   static WrappedRecapData _buildFromSubset({
     required List<UserGame> games,
     required List<GamingGoal> completedGoals,
+    required Set<String> reviewedIdsInPeriod,
+    required int year,
+    int? month,
     GameOfTheYear? goty,
   }) {
     final sortedRecent = [...games]..sort((a, b) {
@@ -120,7 +150,16 @@ class WrappedRecapData {
         (a, b) => (b.playtimeMinutes ?? 0).compareTo(a.playtimeMinutes ?? 0),
       );
 
-    final rated = games.where((g) => g.numericRating != null).toList()
+    // Strictly include ratings recorded inside the selected Wrapped period:
+    // either reviewed during this period, or updated/played solely inside it.
+    final rated = games.where((g) {
+      if (g.numericRating == null) return false;
+      if (reviewedIdsInPeriod.contains(g.gameId)) return true;
+      final d = g.updatedAt ?? g.lastPlayedAt;
+      if (d == null || d.year != year) return false;
+      if (month != null && d.month != month) return false;
+      return true;
+    }).toList()
       ..sort((a, b) {
         final cmp = b.numericRating!.compareTo(a.numericRating!);
         return cmp != 0 ? cmp : a.game.title.compareTo(b.game.title);
@@ -465,7 +504,7 @@ class _WrappedScreenState extends ConsumerState<WrappedScreen> {
                                 const SizedBox(height: AppSpacing.lg),
                                 _RecapSectionTitle(
                                   label: isYearly
-                                      ? 'HIGHEST RATED'
+                                      ? 'HIGHEST RATED ($_selectedYear)'
                                       : 'TOP RATED THIS MONTH',
                                 ),
                                 const SizedBox(height: 6),
@@ -838,7 +877,7 @@ class _WrappedLedger extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final playtimeLabel = playtimeMinutes > 0
-        ? DateFormatters.formatPlaytime(playtimeMinutes)
+        ? DateFormatters.formatPlaytimeCompact(playtimeMinutes)
         : '—';
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -848,34 +887,85 @@ class _WrappedLedger extends StatelessWidget {
           bottom: BorderSide(color: AppColors.border),
         ),
       ),
-      child: Row(
-        children: [
-          Expanded(child: _WrappedCell(value: '$gamesCount', label: 'Played')),
-          Container(width: 1, height: 26, color: AppColors.border),
-          Expanded(
-            child: _WrappedCell(
-              value: '$platinumCount',
-              label: 'Platinums',
-              color: AppColors.platinum,
-            ),
-          ),
-          Container(width: 1, height: 26, color: AppColors.border),
-          Expanded(
-            child: _WrappedCell(
-              value: '$trophiesCount',
-              label: 'Trophies',
-              color: AppColors.gold,
-            ),
-          ),
-          Container(width: 1, height: 26, color: AppColors.border),
-          Expanded(
-            child: _WrappedCell(
-              value: playtimeLabel,
-              label: 'Playtime',
-              color: AppColors.psBlueBright,
-            ),
-          ),
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth < 460) {
+            return Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: _WrappedCell(value: '$gamesCount', label: 'Played'),
+                    ),
+                    Container(width: 1, height: 28, color: AppColors.border),
+                    Expanded(
+                      child: _WrappedCell(
+                        value: '$platinumCount',
+                        label: 'Platinums',
+                        color: AppColors.platinum,
+                      ),
+                    ),
+                  ],
+                ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 10),
+                  child: Divider(height: 1, color: AppColors.border),
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _WrappedCell(
+                        value: '$trophiesCount',
+                        label: 'Trophies',
+                        color: AppColors.gold,
+                      ),
+                    ),
+                    Container(width: 1, height: 28, color: AppColors.border),
+                    Expanded(
+                      child: _WrappedCell(
+                        value: playtimeLabel,
+                        label: 'Playtime',
+                        color: AppColors.psBlueBright,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            );
+          }
+
+          return Row(
+            children: [
+              Expanded(
+                child: _WrappedCell(value: '$gamesCount', label: 'Played'),
+              ),
+              Container(width: 1, height: 26, color: AppColors.border),
+              Expanded(
+                child: _WrappedCell(
+                  value: '$platinumCount',
+                  label: 'Platinums',
+                  color: AppColors.platinum,
+                ),
+              ),
+              Container(width: 1, height: 26, color: AppColors.border),
+              Expanded(
+                child: _WrappedCell(
+                  value: '$trophiesCount',
+                  label: 'Trophies',
+                  color: AppColors.gold,
+                ),
+              ),
+              Container(width: 1, height: 26, color: AppColors.border),
+              Expanded(
+                child: _WrappedCell(
+                  value: playtimeLabel,
+                  label: 'Playtime',
+                  color: AppColors.psBlueBright,
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -894,30 +984,35 @@ class _WrappedCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            color: color ?? AppColors.textPrimary,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+                color: color ?? AppColors.textPrimary,
+              ),
+            ),
           ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontSize: 11,
-            color: AppColors.textSecondary,
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 11,
+              color: AppColors.textSecondary,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -993,9 +1088,10 @@ class _RecapGameRow extends StatelessWidget {
                           fontWeight: FontWeight.w600,
                         ),
                   ),
-                  Text(
-                    ug.platform,
-                    style: Theme.of(context).textTheme.bodySmall,
+                  const SizedBox(height: 3),
+                  GameMetaIconsRow(
+                    platform: ug.platform,
+                    isPlatinum: ug.isPlatinum,
                   ),
                 ],
               ),

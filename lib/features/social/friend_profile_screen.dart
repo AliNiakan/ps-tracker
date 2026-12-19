@@ -1,10 +1,11 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/utils/date_formatters.dart';
 import '../../core/widgets/game_cover_image.dart';
+import '../../core/widgets/platinum_rank.dart';
 import '../../core/widgets/ps_avatar.dart';
 import '../../core/widgets/ps_badge.dart';
 import '../../core/widgets/ps_card.dart';
@@ -38,7 +39,7 @@ enum _FriendSort {
   recentlyPlayed('Recently Played'),
   highestRated('Highest Rated'),
   trophyProgress('Trophy Progress'),
-  titleAsc('Title A–Z');
+  titleAsc('Title Aâ€“Z');
 
   const _FriendSort(this.label);
   final String label;
@@ -273,12 +274,18 @@ class _FriendProfileScreenState extends ConsumerState<FriendProfileScreen> {
                                   children: [
                                     if (psn != null)
                                       Text(
-                                        'PSN Trophy Level ${psn.trophyLevel}',
+                                        'PSN Lv.${psn.trophyLevel}',
                                         style: const TextStyle(
                                           fontSize: 12.5,
                                           fontWeight: FontWeight.w600,
                                           color: AppColors.psBlueBright,
                                         ),
+                                      ),
+                                    if (bundle.canViewTrophies ||
+                                        bundle.canViewLibrary)
+                                      PlatinumRankBadge(
+                                        platinumCount: theirPlats,
+                                        compact: true,
                                       ),
                                     if (prof.favoriteGenre != null &&
                                         prof.favoriteGenre!.isNotEmpty)
@@ -308,17 +315,16 @@ class _FriendProfileScreenState extends ConsumerState<FriendProfileScreen> {
 
                       const SizedBox(height: AppSpacing.lg),
 
-                      // 2. Editorial Stats Ledger (no Completed cell)
+                      // 2. Editorial Stats Ledger (Rank replaces misleading Playing count)
                       if (bundle.canViewStats && bundle.canViewLibrary) ...[
                         _FriendStatsLedger(
                           totalGames: bundle.games.length,
-                          playingCount: bundle.currentlyPlayingGames.length,
                           platinums: theirPlats,
                           avgRating: bundle.averageRating,
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          'Compared to you: ${myLibrary.games.length} tracked • $myPlats Platinum',
+                          'Compared to you: ${myLibrary.games.length} tracked â€¢ $myPlats Platinum',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                         const SizedBox(height: AppSpacing.lg),
@@ -330,35 +336,45 @@ class _FriendProfileScreenState extends ConsumerState<FriendProfileScreen> {
                         const SizedBox(height: AppSpacing.md),
                       ],
 
-                      // 3. Platinum Collection Showcase (directly below profile header/stats)
+                      // 3. Platinum Collection Showcase with Progressive Achievement Frame
                       if (bundle.canViewLibrary &&
                           bundle.platinumGames.isNotEmpty) ...[
                         _FriendSectionHeader(
                           title:
                               'Platinum Collection (${bundle.platinumGames.length})',
                           actionLabel: 'Explore all',
-                          onAction: () => setState(
-                            () => _selectedTab = _FriendSectionTab.platinum,
+                          onAction: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => _FriendCollectionExplorerScreen(
+                                ownerName: primaryName,
+                                bundle: bundle,
+                                initialPlatinumOnly: true,
+                              ),
+                            ),
                           ),
                         ),
                         const SizedBox(height: AppSpacing.sm),
-                        SizedBox(
-                          height: 186,
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: bundle.platinumGames.take(12).length,
-                            separatorBuilder: (_, __) =>
-                                const SizedBox(width: 12),
-                            itemBuilder: (context, idx) {
-                              final g = bundle.platinumGames[idx];
-                              return _FriendPlatinumTile(
-                                ug: g,
-                                isGoty: bundle.latestGoty?.gameId == g.gameId,
-                                gotyYear: bundle.latestGoty?.gameId == g.gameId
-                                    ? bundle.latestGoty?.year
-                                    : null,
-                              );
-                            },
+                        PlatinumCollectionFrame(
+                          platinumCount: theirPlats,
+                          child: SizedBox(
+                            height: 186,
+                            child: ListView.separated(
+                              scrollDirection: Axis.horizontal,
+                              itemCount: bundle.platinumGames.take(12).length,
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(width: 12),
+                              itemBuilder: (context, idx) {
+                                final g = bundle.platinumGames[idx];
+                                return _FriendPlatinumTile(
+                                  ug: g,
+                                  isGoty: bundle.latestGoty?.gameId == g.gameId,
+                                  gotyYear:
+                                      bundle.latestGoty?.gameId == g.gameId
+                                          ? bundle.latestGoty?.year
+                                          : null,
+                                );
+                              },
+                            ),
                           ),
                         ),
                         const SizedBox(height: AppSpacing.lg),
@@ -442,7 +458,7 @@ class _FriendProfileScreenState extends ConsumerState<FriendProfileScreen> {
                       if (!bundle.canViewLibrary && !bundle.canViewReviews)
                         const _PrivacyRowNotice(
                           text:
-                              'This player’s game library, lists, and reviews are private.',
+                              'This playerâ€™s game library, lists, and reviews are private.',
                         )
                       else ...[
                         SingleChildScrollView(
@@ -512,7 +528,7 @@ class _FriendProfileScreenState extends ConsumerState<FriendProfileScreen> {
   }) {
     if (!bundle.canViewLibrary && tab != _FriendSectionTab.reviews) {
       return const _PrivacyRowNotice(
-        text: 'This player’s game library is set to private.',
+        text: 'This playerâ€™s game library is set to private.',
       );
     }
 
@@ -776,18 +792,17 @@ class _FriendProfileScreenState extends ConsumerState<FriendProfileScreen> {
 class _FriendStatsLedger extends StatelessWidget {
   const _FriendStatsLedger({
     required this.totalGames,
-    required this.playingCount,
     required this.platinums,
     required this.avgRating,
   });
 
   final int totalGames;
-  final int playingCount;
   final int platinums;
   final double? avgRating;
 
   @override
   Widget build(BuildContext context) {
+    final rank = PlatinumRank.fromCount(platinums);
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 14),
       decoration: const BoxDecoration(
@@ -799,15 +814,7 @@ class _FriendStatsLedger extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: _LedgerStat(value: '$totalGames', label: 'Library Games'),
-          ),
-          Container(width: 1, height: 28, color: AppColors.border),
-          Expanded(
-            child: _LedgerStat(
-              value: '$playingCount',
-              label: 'Playing',
-              valueColor: AppColors.psBlueBright,
-            ),
+            child: _LedgerStat(value: '$totalGames', label: 'Library'),
           ),
           Container(width: 1, height: 28, color: AppColors.border),
           Expanded(
@@ -820,7 +827,15 @@ class _FriendStatsLedger extends StatelessWidget {
           Container(width: 1, height: 28, color: AppColors.border),
           Expanded(
             child: _LedgerStat(
-              value: avgRating != null ? avgRating!.toStringAsFixed(1) : '—',
+              value: rank == PlatinumRank.unranked ? 'â€”' : rank.label,
+              label: 'Rank',
+              valueColor: rank.color,
+            ),
+          ),
+          Container(width: 1, height: 28, color: AppColors.border),
+          Expanded(
+            child: _LedgerStat(
+              value: avgRating != null ? avgRating!.toStringAsFixed(1) : 'â€”',
               label: 'Avg Score',
               valueColor:
                   avgRating != null ? AppColors.gold : AppColors.textMuted,
@@ -955,14 +970,12 @@ class _FriendSpotlightCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.headlineSmall,
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      '${ug.platform}'
-                      '${ug.playtimeMinutes != null ? ' • ${DateFormatters.formatPlaytime(ug.playtimeMinutes)}' : ''}'
-                      '${lastDate != null ? ' • ${DateFormatters.relativeTime(lastDate)}' : ''}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall,
+                    const SizedBox(height: 5),
+                    GameMetaIconsRow(
+                      platform: ug.platform,
+                      isPlatinum: ug.isPlatinum,
+                      playtimeMinutes: ug.playtimeMinutes,
+                      lastPlayedAt: lastDate,
                     ),
                     const SizedBox(height: 10),
                     Row(
@@ -1162,7 +1175,7 @@ class _FriendPosterShelf extends StatelessWidget {
                             ),
                       ),
                       Text(
-                        '${g.platform} • ${g.trophyProgress}%',
+                        '${g.platform} â€¢ ${g.trophyProgress}%',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.bodySmall,
@@ -1221,14 +1234,17 @@ class _FriendGameLedgerRow extends StatelessWidget {
                           fontWeight: FontWeight.w600,
                         ),
                   ),
-                  const SizedBox(height: 3),
-                  Text(
-                    '${ug.platform}'
-                    '${eff != GameStatus.none && eff != GameStatus.completed ? ' • ${eff.label}' : ''}'
-                    '${ug.playtimeMinutes != null ? ' • ${DateFormatters.formatPlaytime(ug.playtimeMinutes)}' : ''}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall,
+                  const SizedBox(height: 4),
+                  GameMetaIconsRow(
+                    platform: ug.platform,
+                    isPlatinum: ug.isPlatinum,
+                    playtimeMinutes: ug.playtimeMinutes,
+                    trailingText:
+                        (!ug.isPlatinum &&
+                                eff != GameStatus.none &&
+                                eff != GameStatus.completed)
+                            ? eff.label
+                            : null,
                   ),
                   const SizedBox(height: 6),
                   Row(
@@ -1379,7 +1395,7 @@ class _FriendWantToPlaySection extends StatelessWidget {
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         Text(
-                          '${item.platform} • Priority ${item.priority}/5',
+                          '${item.platform} â€¢ Priority ${item.priority}/5',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
@@ -1459,7 +1475,7 @@ class _FriendAnticipatedSection extends StatelessWidget {
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         Text(
-                          '${item.platform} • Hype ${item.priority}/5',
+                          '${item.platform} â€¢ Hype ${item.priority}/5',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
@@ -1682,7 +1698,7 @@ class _FriendReviewsSection extends StatelessWidget {
                   OutlinedButton.icon(
                     onPressed: () => onToggleSpoiler(r.id),
                     icon: const Icon(Icons.visibility_outlined, size: 16),
-                    label: const Text('Contains spoilers • Tap to reveal'),
+                    label: const Text('Contains spoilers â€¢ Tap to reveal'),
                   )
                 else
                   Text(
@@ -1734,7 +1750,7 @@ class _FriendSectionHeader extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
               child: Text(
-                '$actionLabel →',
+                '$actionLabel â†’',
                 style: const TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
@@ -1811,6 +1827,232 @@ class _PrivacyRowNotice extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _FriendCollectionExplorerScreen extends StatefulWidget {
+  const _FriendCollectionExplorerScreen({
+    required this.ownerName,
+    required this.bundle,
+    this.initialPlatinumOnly = false,
+  });
+
+  final String ownerName;
+  final FriendProfileBundle bundle;
+  final bool initialPlatinumOnly;
+
+  @override
+  State<_FriendCollectionExplorerScreen> createState() =>
+      _FriendCollectionExplorerScreenState();
+}
+
+class _FriendCollectionExplorerScreenState
+    extends State<_FriendCollectionExplorerScreen> {
+  final _searchCtrl = TextEditingController();
+  late int _filterIndex; // 0 = Platinum, 1 = All, 2 = Recent
+
+  @override
+  void initState() {
+    super.initState();
+    _filterIndex = widget.initialPlatinumOnly ? 0 : 1;
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  List<UserGame> _filteredGames() {
+    final base = switch (_filterIndex) {
+      0 => widget.bundle.platinumGames,
+      2 => widget.bundle.recentlyPlayedGames,
+      _ => widget.bundle.games,
+    };
+    final q = _searchCtrl.text.trim().toLowerCase();
+    if (q.isEmpty) return base;
+    return base.where((g) => g.game.title.toLowerCase().contains(q)).toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bundle = widget.bundle;
+    final items = _filteredGames();
+    final gotyId = bundle.latestGoty?.gameId;
+    final gotyYear = bundle.latestGoty?.year;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text("${widget.ownerName}'s Collection"),
+      ),
+      body: !bundle.canViewLibrary
+          ? const Padding(
+              padding: EdgeInsets.all(AppSpacing.md),
+              child: _PrivacyRowNotice(
+                text: 'This playerâ€™s game library is set to private.',
+              ),
+            )
+          : Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    AppSpacing.xs,
+                    AppSpacing.md,
+                    AppSpacing.sm,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        height: 40,
+                        child: TextField(
+                          controller: _searchCtrl,
+                          onChanged: (_) => setState(() {}),
+                          style: const TextStyle(fontSize: 13.5),
+                          decoration: InputDecoration(
+                            hintText: 'Search games...',
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            prefixIcon:
+                                const Icon(Icons.search_rounded, size: 18),
+                            suffixIcon: _searchCtrl.text.isNotEmpty
+                                ? IconButton(
+                                    icon: const Icon(
+                                      Icons.clear_rounded,
+                                      size: 16,
+                                    ),
+                                    onPressed: () {
+                                      _searchCtrl.clear();
+                                      setState(() {});
+                                    },
+                                  )
+                                : null,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            _FriendFilterPill(
+                              label: 'Platinum (${bundle.platinumGames.length})',
+                              selected: _filterIndex == 0,
+                              onTap: () => setState(() => _filterIndex = 0),
+                            ),
+                            const SizedBox(width: 6),
+                            _FriendFilterPill(
+                              label: 'All Games (${bundle.games.length})',
+                              selected: _filterIndex == 1,
+                              onTap: () => setState(() => _filterIndex = 1),
+                            ),
+                            const SizedBox(width: 6),
+                            _FriendFilterPill(
+                              label:
+                                  'Recent (${bundle.recentlyPlayedGames.length})',
+                              selected: _filterIndex == 2,
+                              onTap: () => setState(() => _filterIndex = 2),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: items.isEmpty
+                      ? Padding(
+                          padding: const EdgeInsets.all(AppSpacing.md),
+                          child: PsEmptyState(
+                            icon: Icons.emoji_events_outlined,
+                            title: _filterIndex == 0
+                                ? 'No Platinum games recorded'
+                                : 'No matching games',
+                            message: _searchCtrl.text.isNotEmpty
+                                ? 'Try a different search term.'
+                                : 'Nothing shared in this section yet.',
+                          ),
+                        )
+                      : GridView.builder(
+                          padding: const EdgeInsets.all(AppSpacing.md),
+                          cacheExtent: 500,
+                          itemCount: items.length,
+                          gridDelegate:
+                              const SliverGridDelegateWithMaxCrossAxisExtent(
+                            maxCrossAxisExtent: 190,
+                            mainAxisSpacing: 12,
+                            crossAxisSpacing: 12,
+                            childAspectRatio: 0.66,
+                          ),
+                          itemBuilder: (context, idx) {
+                            final ug = items[idx];
+                            return RepaintBoundary(
+                              child: InkWell(
+                                onTap: () => context.push(
+                                  '/game/${ug.gameId}',
+                                  extra: ug.game,
+                                ),
+                                borderRadius: BorderRadius.circular(8),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: Stack(
+                                        children: [
+                                          Positioned.fill(
+                                            child: GameCoverImage(
+                                              title: ug.game.title,
+                                              coverUrl: ug.game.coverUrl,
+                                              trophyBorder: ug.trophyBorderTier,
+                                              isGoty: gotyId == ug.gameId,
+                                              gotyYear: gotyId == ug.gameId
+                                                  ? gotyYear
+                                                  : null,
+                                            ),
+                                          ),
+                                          if (ug.numericRating != null)
+                                            Positioned(
+                                              top: 5,
+                                              right: 5,
+                                              child: RatingBadge(
+                                                rating: ug.numericRating!,
+                                                compact: true,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(height: 5),
+                                    Text(
+                                      ug.game.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleSmall,
+                                    ),
+                                    const SizedBox(height: 2),
+                                    GameMetaIconsRow(
+                                      platform: ug.platform,
+                                      isPlatinum: ug.isPlatinum,
+                                      playtimeMinutes: ug.playtimeMinutes,
+                                      trailingText: ug.isPlatinum
+                                          ? null
+                                          : '${ug.trophyProgress}%',
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
     );
   }
 }
