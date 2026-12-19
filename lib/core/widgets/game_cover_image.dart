@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -271,7 +272,7 @@ class _PlatinumBorderFrameState extends State<_PlatinumBorderFrame>
     if (_canRunAmbientShimmer) {
       _controller = AnimationController(
         vsync: this,
-        duration: const Duration(milliseconds: 3600),
+        duration: const Duration(milliseconds: 2800),
       )..repeat();
     }
   }
@@ -283,31 +284,37 @@ class _PlatinumBorderFrameState extends State<_PlatinumBorderFrame>
   }
 
   Widget _buildOuter(double progress, Widget? content) {
-    final begin = Alignment(-1.8 + progress * 3.6, -1.0);
-    final end = Alignment(-0.3 + progress * 3.6, 1.0);
+    final angle = progress * 2 * math.pi;
 
     return Container(
       padding: EdgeInsets.all(widget.outerPad),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(widget.borderRadius),
-        gradient: LinearGradient(
-          begin: begin,
-          end: end,
+        gradient: SweepGradient(
+          center: Alignment.center,
+          transform: GradientRotation(angle),
           colors: const [
-            Color(0xFF90A6C4),
-            Color(0xFFEBF4FF),
-            Color(0xFF4A90E2),
+            Color(0xFF4F93E8),
+            Color(0xFF9AC4F8),
             Color(0xFFFFFFFF),
-            Color(0xFFB4C9E4),
-            Color(0xFF7B95B8),
+            Color(0xFFD6E9FF),
+            Color(0xFF2F78CC),
+            Color(0xFF8BB8F0),
+            Color(0xFFFFFFFF),
+            Color(0xFFB4D2F5),
+            Color(0xFF4F93E8),
           ],
-          stops: const [0.0, 0.25, 0.45, 0.56, 0.78, 1.0],
+          stops: const [0.0, 0.14, 0.24, 0.34, 0.50, 0.66, 0.76, 0.88, 1.0],
         ),
-        boxShadow: const [
+        boxShadow: [
           BoxShadow(
-            color: Color(0x4A79B4F6),
-            blurRadius: 9,
-            spreadRadius: 0,
+            color: Color.lerp(
+              const Color(0x4D4A93E2),
+              const Color(0x709FD0FF),
+              (math.sin(angle) + 1) * 0.5,
+            )!,
+            blurRadius: 10,
+            spreadRadius: 0.5,
           ),
         ],
       ),
@@ -321,8 +328,8 @@ class _PlatinumBorderFrameState extends State<_PlatinumBorderFrame>
                 .toDouble(),
           ),
           border: Border.all(
-            color: const Color(0x40DDEEFF),
-            width: 0.6,
+            color: const Color(0x55E2F1FF),
+            width: 0.7,
           ),
         ),
         child: content,

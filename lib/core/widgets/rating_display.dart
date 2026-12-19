@@ -125,10 +125,9 @@ class RatingBadge extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                style.icon,
-                size: compact ? 12 : 14,
-                color: const Color(0xFFEBF4FF),
+              TierRankIcon(
+                tier: style.tier,
+                size: compact ? 13 : 16,
               ),
               const SizedBox(width: 4),
               Flexible(

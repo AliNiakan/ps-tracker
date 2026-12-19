@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -288,17 +289,22 @@ class _PlatinumCollectionFrameState extends State<PlatinumCollectionFrame>
     final isPlatinum = level == PlatinumCollectionLevel.platinum;
 
     Widget buildFramed(double t) {
-      final begin = Alignment(-1.6 + t * 3.2, -1.0);
-      final end = Alignment(-0.2 + t * 3.2, 1.0);
+      final angle = t * 2 * math.pi;
       return Container(
         padding: EdgeInsets.all(thickness),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-          gradient: LinearGradient(
-            begin: (isPlatinum || isLegendary) ? begin : Alignment.topLeft,
-            end: (isPlatinum || isLegendary) ? end : Alignment.bottomRight,
-            colors: colors,
-          ),
+          gradient: (isPlatinum || isLegendary)
+              ? SweepGradient(
+                  center: Alignment.center,
+                  transform: GradientRotation(angle),
+                  colors: [...colors, colors.first],
+                )
+              : LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: colors,
+                ),
           boxShadow: isLegendary
               ? const [
                   BoxShadow(

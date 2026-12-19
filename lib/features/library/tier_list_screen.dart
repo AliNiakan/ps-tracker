@@ -742,17 +742,13 @@ class _TierRow extends StatelessWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      if (isGoldRank)
-                        const Icon(
-                          Icons.workspace_premium_rounded,
-                          size: 15,
-                          color: Color(0xFFBFE0FF),
-                        ),
+                      TierRankIcon(tier: tier, size: 28),
+                      const SizedBox(height: 3),
                       Text(
                         tier.displayName,
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          fontSize: 12.5,
+                          fontSize: 12,
                           fontWeight: FontWeight.w800,
                           color: isGoldRank
                               ? const Color(0xFFDCEEFF)

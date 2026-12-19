@@ -559,14 +559,7 @@ class ProfileScreen extends ConsumerWidget {
                                 Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Container(
-                                      width: 8,
-                                      height: 8,
-                                      decoration: BoxDecoration(
-                                        color: _tierColor(t),
-                                        shape: BoxShape.circle,
-                                      ),
-                                    ),
+                                    TierRankIcon(tier: t, size: 16),
                                     const SizedBox(width: 5),
                                     Text(
                                       '${t.displayName}: ${tierCounts[t]}',

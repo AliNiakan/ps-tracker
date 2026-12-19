@@ -82,6 +82,42 @@ class VerificationSourceBadge extends StatelessWidget {
   }
 }
 
+/// Custom Tier List rank icon (distinct from real PlayStation Platinum trophies).
+class TierRankIcon extends StatelessWidget {
+  const TierRankIcon({
+    super.key,
+    required this.tier,
+    this.size = 18,
+  });
+
+  final TierRank tier;
+  final double size;
+
+  String get _asset => switch (tier.canonical) {
+        TierRank.goat => 'assets/images/tier_plat.png',
+        TierRank.s => 'assets/images/tier_gold.png',
+        TierRank.a => 'assets/images/tier_silver.png',
+        TierRank.b => 'assets/images/tier_bronze.png',
+        _ => 'assets/images/tier_copper.png',
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    return Image.asset(
+      _asset,
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.medium,
+      errorBuilder: (_, __, ___) => Icon(
+        Icons.workspace_premium_rounded,
+        size: size,
+        color: AppColors.textSecondary,
+      ),
+    );
+  }
+}
+
 class TierBadge extends StatelessWidget {
   const TierBadge({super.key, required this.tier, this.compact = false});
 
@@ -142,12 +178,11 @@ class TierBadge extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.workspace_premium_rounded,
-                size: compact ? 12 : 14,
-                color: const Color(0xFFEBF4FF),
+              TierRankIcon(
+                tier: tier,
+                size: compact ? 13 : 16,
               ),
-              const SizedBox(width: 3),
+              const SizedBox(width: 4),
               Text(
                 tier.displayName,
                 style: TextStyle(
@@ -187,6 +222,8 @@ class TierBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          TierRankIcon(tier: tier, size: compact ? 13 : 15),
+          const SizedBox(width: 4),
           Text(
             tier.displayName,
             style: TextStyle(

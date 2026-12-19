@@ -1565,18 +1565,23 @@ class _FriendTierListView extends StatelessWidget {
                             left: Radius.circular(AppSpacing.radiusSm),
                           ),
                         ),
-                        child: Center(
-                          child: Text(
-                            tier.displayName,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w800,
-                              color: isGoldRank
-                                  ? const Color(0xFFDCEEFF)
-                                  : color,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            TierRankIcon(tier: tier, size: 26),
+                            const SizedBox(height: 3),
+                            Text(
+                              tier.displayName,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: isGoldRank
+                                    ? const Color(0xFFDCEEFF)
+                                    : color,
+                              ),
                             ),
-                          ),
+                          ],
                         ),
                       ),
                       Expanded(

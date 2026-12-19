@@ -5,6 +5,7 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/utils/date_formatters.dart';
 import '../../core/widgets/game_cover_image.dart';
 import '../../core/widgets/ps_avatar.dart';
+import '../../core/widgets/ps_badge.dart';
 import '../../core/widgets/ps_empty_state.dart';
 import '../../models/user_game.dart';
 import '../../services/tier_share_service.dart';
@@ -177,14 +178,25 @@ class _PublicTierListScreenState extends State<PublicTierListScreen> {
                                       vertical: 12,
                                       horizontal: 4,
                                     ),
-                                    child: Text(
-                                      tier.displayName,
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        fontSize: isWide ? 14 : 11.5,
-                                        fontWeight: FontWeight.w800,
-                                        color: color,
-                                      ),
+                                    child: Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        TierRankIcon(
+                                          tier: tier,
+                                          size: isWide ? 30 : 24,
+                                        ),
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          tier.displayName,
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                            fontSize: isWide ? 13 : 11,
+                                            fontWeight: FontWeight.w800,
+                                            color: color,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                   Expanded(
