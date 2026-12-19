@@ -252,20 +252,29 @@ class _WrappedScreenState extends ConsumerState<WrappedScreen> {
                   selectedIndex: _modeIndex,
                   onChanged: (i) => setState(() => _modeIndex = i),
                 ),
-                const Spacer(),
-                if (isYearly)
-                  _PeriodPillDropdown(
-                    value: _selectedYear,
-                    years: List.generate(6, (i) => DateTime.now().year - i),
-                    onChanged: (y) => setState(() => _selectedYear = y),
-                  )
-                else
-                  _MonthStepper(
-                    label: DateFormat('MMM y')
-                        .format(DateTime(_selectedYear, _selectedMonth)),
-                    onPrev: () => _stepMonth(-1),
-                    onNext: () => _stepMonth(1),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: isYearly
+                          ? _PeriodPillDropdown(
+                              value: _selectedYear,
+                              years: List.generate(
+                                  6, (i) => DateTime.now().year - i),
+                              onChanged: (y) =>
+                                  setState(() => _selectedYear = y),
+                            )
+                          : _MonthStepper(
+                              label: DateFormat('MMM y').format(
+                                  DateTime(_selectedYear, _selectedMonth)),
+                              onPrev: () => _stepMonth(-1),
+                              onNext: () => _stepMonth(1),
+                            ),
+                    ),
                   ),
+                ),
               ],
             ),
           ),
