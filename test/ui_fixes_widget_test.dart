@@ -2,17 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:ps_tracker/core/theme/app_colors.dart';
 import 'package:ps_tracker/core/theme/app_theme.dart';
 import 'package:ps_tracker/core/widgets/game_cover_image.dart';
 import 'package:ps_tracker/core/widgets/ps_badge.dart';
 import 'package:ps_tracker/core/widgets/rating_display.dart';
 import 'package:ps_tracker/features/auth/auth_controller.dart';
+import 'package:ps_tracker/features/home/home_screen.dart';
 import 'package:ps_tracker/features/library/library_screen.dart';
 import 'package:ps_tracker/features/library/tier_list_screen.dart';
 import 'package:ps_tracker/features/lists/goty_screen.dart';
 import 'package:ps_tracker/features/lists/wrapped_screen.dart';
+import 'package:ps_tracker/features/profile/profile_screen.dart';
 import 'package:ps_tracker/features/social/friend_profile_screen.dart';
 import 'package:ps_tracker/models/game.dart';
+import 'package:ps_tracker/models/lists.dart';
 import 'package:ps_tracker/models/profile.dart';
 import 'package:ps_tracker/models/user_game.dart';
 import 'package:ps_tracker/providers/library_provider.dart';
@@ -94,8 +98,29 @@ void main() {
     );
 
     expect(find.byType(GameCoverImage), findsNWidgets(3));
-    expect(find.text("GOTY '24"), findsOneWidget);
+    expect(find.text("'24"), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  test('AppTheme darkTheme gives titleSmall and secondary text high contrast', () {
+    final theme = AppTheme.darkTheme();
+    expect(theme.textTheme.titleSmall?.color, AppColors.textPrimary);
+    expect(theme.textTheme.titleMedium?.color, AppColors.textPrimary);
+    expect(theme.textTheme.labelMedium?.color, AppColors.textSecondary);
+    expect(theme.textTheme.bodySmall?.color, AppColors.textMuted);
+  });
+
+  test('HomeScreen.greetingForTime returns accurate local time greetings', () {
+    expect(HomeScreen.greetingForTime(DateTime(2026, 12, 19, 0, 30)), 'GOOD NIGHT');
+    expect(HomeScreen.greetingForTime(DateTime(2026, 12, 19, 4, 59)), 'GOOD NIGHT');
+    expect(HomeScreen.greetingForTime(DateTime(2026, 12, 19, 5, 0)), 'GOOD MORNING');
+    expect(HomeScreen.greetingForTime(DateTime(2026, 12, 19, 11, 59)), 'GOOD MORNING');
+    expect(HomeScreen.greetingForTime(DateTime(2026, 12, 19, 12, 0)), 'GOOD AFTERNOON');
+    expect(HomeScreen.greetingForTime(DateTime(2026, 12, 19, 17, 59)), 'GOOD AFTERNOON');
+    expect(HomeScreen.greetingForTime(DateTime(2026, 12, 19, 18, 0)), 'GOOD EVENING');
+    expect(HomeScreen.greetingForTime(DateTime(2026, 12, 19, 21, 59)), 'GOOD EVENING');
+    expect(HomeScreen.greetingForTime(DateTime(2026, 12, 19, 22, 0)), 'GOOD NIGHT');
+    expect(HomeScreen.greetingForTime(DateTime(2026, 12, 19, 23, 45)), 'GOOD NIGHT');
   });
 
   testWidgets(
@@ -396,6 +421,119 @@ void main() {
 
     await tester.binding.setSurfaceSize(null);
   });
+
+  testWidgets(
+      'TierListScreen renders GotyVerticalStrip beside covers without clipping',
+      (tester) async {
+    const g1 = UserGame(
+      id: 'ug1',
+      userId: 'local',
+      gameId: 'g1',
+      game: Game(id: 'g1', title: 'The Last of Us Part II Remastered'),
+      status: GameStatus.platinumed,
+      earnedPlatinum: 1,
+      numericRating: 10.0,
+      tier: TierRank.goat,
+    );
+    const goty26 = GameOfTheYear(
+      id: 'goty-26',
+      userId: 'local',
+      year: 2026,
+      gameId: 'g1',
+      game: Game(id: 'g1', title: 'The Last of Us Part II Remastered'),
+    );
+    const goty25 = GameOfTheYear(
+      id: 'goty-25',
+      userId: 'local',
+      year: 2025,
+      gameId: 'g1',
+      game: Game(id: 'g1', title: 'The Last of Us Part II Remastered'),
+    );
+
+    await tester.binding.setSurfaceSize(const Size(412, 892));
+    await tester.pumpWidget(
+      ProviderScope(
+        key: const ValueKey('goty_strip_scope'),
+        overrides: [
+          libraryProvider.overrideWith(
+            (ref) => _SeededLibraryController(
+              const LibraryState(
+                games: [g1],
+                gotyList: [goty26, goty25],
+              ),
+            ),
+          ),
+          profileProvider.overrideWith((ref) => _SeededProfileController()),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.darkTheme(),
+          home: const TierListScreen(key: ValueKey('goty_strip_tier')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(GotyVerticalStrip), findsOneWidget);
+    expect(find.text("'26"), findsOneWidget);
+    expect(find.text("'25"), findsOneWidget);
+    await tester.binding.setSurfaceSize(null);
+  });
+
+  testWidgets(
+      'ProfileScreen renders hero header, stats, Platinum shelf, and tier preview on mobile and desktop',
+      (tester) async {
+    const g1 = UserGame(
+      id: 'ug1',
+      userId: 'local',
+      gameId: 'g1',
+      game: Game(id: 'g1', title: 'Returnal'),
+      status: GameStatus.platinumed,
+      earnedPlatinum: 1,
+      numericRating: 9.5,
+      tier: TierRank.s,
+      trophyProgress: 100,
+    );
+
+    for (final size in const [Size(412, 892), Size(1280, 900)]) {
+      await tester.binding.setSurfaceSize(size);
+      await tester.pumpWidget(
+        ProviderScope(
+          key: ValueKey('profile_scope_${size.width}'),
+          overrides: [
+            libraryProvider.overrideWith(
+              (ref) => _SeededLibraryController(
+                const LibraryState(games: [g1]),
+              ),
+            ),
+            profileProvider.overrideWith(
+              (ref) => _SeededProfileController(
+                initial: const ProfileState(
+                  profile: UserProfile(
+                    id: 'local',
+                    username: 'player_1',
+                    displayName: 'FaurePavane',
+                    bio: 'Trophy hunter & Souls fan.',
+                  ),
+                ),
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.darkTheme(),
+            home: ProfileScreen(key: ValueKey('profile_${size.width}')),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('FaurePavane'), findsOneWidget);
+      expect(find.text('Platinum Collection (1)'), findsOneWidget);
+      expect(find.text('Tier Distribution'), findsOneWidget);
+    }
+    await tester.binding.setSurfaceSize(null);
+  });
 }
 
 class _SeededLibraryController extends LibraryController {
@@ -408,8 +546,9 @@ class _SeededLibraryController extends LibraryController {
 }
 
 class _SeededProfileController extends ProfileController {
-  _SeededProfileController() : super(const AuthState()) {
-    state = const ProfileState();
+  _SeededProfileController({ProfileState initial = const ProfileState()})
+      : super(const AuthState()) {
+    state = initial;
   }
 
   @override

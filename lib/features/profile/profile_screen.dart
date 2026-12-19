@@ -3,10 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
+import '../../core/utils/date_formatters.dart';
 import '../../core/widgets/game_cover_image.dart';
 import '../../core/widgets/ps_avatar.dart';
 import '../../core/widgets/ps_badge.dart';
 import '../../core/widgets/ps_card.dart';
+import '../../core/widgets/rating_display.dart';
 import '../../core/widgets/trophy_icon.dart';
 import '../../models/game.dart';
 import '../../models/user_game.dart';
@@ -17,6 +19,15 @@ import '../auth/auth_controller.dart';
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
+  Color _tierColor(TierRank tier) => switch (tier) {
+        TierRank.goat => const Color(0xFFFFE38E),
+        TierRank.s => AppColors.tierS,
+        TierRank.a => AppColors.tierA,
+        TierRank.b => AppColors.tierB,
+        TierRank.c => AppColors.tierC,
+        TierRank.d => AppColors.tierD,
+      };
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final auth = ref.watch(authControllerProvider);
@@ -26,32 +37,60 @@ class ProfileScreen extends ConsumerWidget {
     final profile = profileState.profile;
     final psn = profileState.psnAccount;
     final privacy = profileState.privacy;
+    final displayName =
+        psn?.onlineId ?? profile?.displayName ?? 'PS Player';
+    final avatarUrl = (profile?.avatarUrl?.isNotEmpty ?? false)
+        ? profile!.avatarUrl
+        : psn?.avatarUrl;
+    final coverUrl = profile?.coverUrl;
+
+    final platinumGames =
+        libraryState.games.where((g) => g.isPlatinum).toList();
+    final playingCount =
+        libraryState.games.where((g) => g.isCurrentlyPlaying).length;
+    final topRatedGames = libraryState.games
+        .where((g) => g.numericRating != null)
+        .toList()
+      ..sort((a, b) => b.numericRating!.compareTo(a.numericRating!));
     final latestGoty =
         libraryState.gotyList.isEmpty ? null : libraryState.gotyList.first;
+    final platDisplay =
+        psn != null ? psn.platinumCount : libraryState.platinumGameCount;
 
     final tierCounts = {
       for (final t in TierRank.values)
-        t: libraryState.games.where((g) => g.tier == t).length,
+        t: libraryState.games.where((g) => g.effectiveTier == t).length,
     };
+    final totalRanked = tierCounts.values.fold<int>(0, (a, b) => a + b);
+    final recentGames = [...libraryState.games]..sort((a, b) {
+        final da = a.lastPlayedAt ?? a.updatedAt ?? DateTime(1990);
+        final db = b.lastPlayedAt ?? b.updatedAt ?? DateTime(1990);
+        return db.compareTo(da);
+      });
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Profile'),
+        title: const Text('My Profile'),
         actions: [
           IconButton(
             tooltip: 'Edit Profile',
             onPressed: () => context.push('/edit-profile'),
-            icon: const Icon(Icons.edit_outlined),
+            icon: const Icon(Icons.edit_outlined, size: 20),
           ),
           IconButton(
             tooltip: 'Privacy Settings',
             onPressed: () => context.push('/privacy-settings'),
-            icon: const Icon(Icons.lock_outline_rounded),
+            icon: const Icon(Icons.lock_outline_rounded, size: 20),
           ),
         ],
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpacing.md),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.xs,
+          AppSpacing.md,
+          AppSpacing.xxl,
+        ),
         child: Center(
           child: ConstrainedBox(
             constraints:
@@ -59,294 +98,666 @@ class ProfileScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Profile Header Banner
-                PsCard(
-                  padding: EdgeInsets.zero,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        height: 110,
-                        width: double.infinity,
-                        decoration: BoxDecoration(
-                          color: AppColors.psBlueSubtle,
-                          image: profile?.coverUrl != null &&
-                                  profile!.coverUrl!.isNotEmpty
-                              ? DecorationImage(
-                                  image: NetworkImage(profile.coverUrl!),
+                // 1. Editorial Hero Cover & Identity Header
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: AppColors.bgSecondary,
+                      borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                      border: Border.all(color: AppColors.borderStrong),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          height: 132,
+                          width: double.infinity,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              if (coverUrl != null && coverUrl.isNotEmpty)
+                                Image.network(
+                                  GameCoverImage.resolveImageUrl(coverUrl) ??
+                                      coverUrl,
                                   fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) =>
+                                      const _DefaultProfileBackdrop(),
                                 )
-                              : null,
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(AppSpacing.md),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                PsAvatar(
-                                  displayName: psn?.onlineId ??
-                                      profile?.displayName ??
-                                      'PS Player',
-                                  imageUrl:
-                                      (profile?.avatarUrl?.isNotEmpty ?? false)
-                                          ? profile!.avatarUrl
-                                          : psn?.avatarUrl,
-                                  radius: 30,
-                                ),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          Flexible(
-                                            child: Text(
-                                              psn?.onlineId ??
-                                                  profile?.displayName ??
-                                                  'PS Player',
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .headlineSmall,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          PsBadge(
-                                            label: (privacy?.isProfilePublic ??
-                                                    true)
-                                                ? 'Public Profile'
-                                                : 'Private Profile',
-                                            color: (privacy?.isProfilePublic ??
-                                                    true)
-                                                ? AppColors.success
-                                                : AppColors.warning,
-                                            compact: true,
-                                          ),
-                                        ],
-                                      ),
-                                      Text(
-                                        '@${profile?.username ?? 'player'}'
-                                        '${(psn?.onlineId ?? profile?.psnOnlineId) != null ? ' • PSN: ${psn?.onlineId ?? profile?.psnOnlineId}' : ''}',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall,
-                                      ),
+                              else
+                                const _DefaultProfileBackdrop(),
+                              const DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      Color(0x220C0D10),
+                                      Color(0xEE14161A),
                                     ],
                                   ),
                                 ),
-                              ],
-                            ),
-                            if (profile?.bio.isNotEmpty ?? false) ...[
-                              const SizedBox(height: 10),
-                              Text(profile!.bio),
+                              ),
+                              Positioned(
+                                right: 12,
+                                top: 12,
+                                child: PsBadge(
+                                  label: (privacy?.isProfilePublic ?? true)
+                                      ? 'Public'
+                                      : 'Private',
+                                  color: (privacy?.isProfilePublic ?? true)
+                                      ? AppColors.success
+                                      : AppColors.warning,
+                                  compact: true,
+                                  overlay: true,
+                                ),
+                              ),
                             ],
-                            const SizedBox(height: 10),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 6,
-                              children: [
-                                if (profile?.favoriteGenre != null)
-                                  PsBadge(
-                                    label: 'Genre: ${profile!.favoriteGenre}',
-                                    color: AppColors.psBlueBright,
-                                    compact: true,
-                                  ),
-                                if (profile?.favoriteGameTitle != null)
-                                  PsBadge(
-                                    label:
-                                        'Favorite: ${profile!.favoriteGameTitle}',
-                                    color: AppColors.psBlueBright,
-                                    compact: true,
-                                  ),
-                              ],
-                            ),
-                          ],
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpacing.md,
+                            0,
+                            AppSpacing.md,
+                            AppSpacing.md,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Transform.translate(
+                                offset: const Offset(0, -28),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(3),
+                                      decoration: const BoxDecoration(
+                                        color: AppColors.bgSecondary,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: PsAvatar(
+                                        displayName: displayName,
+                                        imageUrl: avatarUrl,
+                                        radius: 34,
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    OutlinedButton.icon(
+                                      style: OutlinedButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 8,
+                                        ),
+                                      ),
+                                      onPressed: () =>
+                                          context.push('/edit-profile'),
+                                      icon: const Icon(Icons.edit_outlined,
+                                          size: 15),
+                                      label: const Text('Edit Profile'),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Transform.translate(
+                                offset: const Offset(0, -14),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      displayName,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .headlineMedium,
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Wrap(
+                                      spacing: 10,
+                                      runSpacing: 4,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      children: [
+                                        if (psn != null)
+                                          Text(
+                                            'PSN Trophy Level ${psn.trophyLevel}',
+                                            style: const TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: AppColors.psBlueBright,
+                                            ),
+                                          ),
+                                        if (auth.isLocalPreview)
+                                          Text(
+                                            'Local Device Mode',
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodySmall,
+                                          ),
+                                      ],
+                                    ),
+                                    if (profile?.bio.isNotEmpty ?? false) ...[
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        profile!.bio,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodyMedium,
+                                      ),
+                                    ],
+                                    if ((profile?.favoriteGenre?.isNotEmpty ??
+                                            false) ||
+                                        (profile?.favoriteGameTitle
+                                                ?.isNotEmpty ??
+                                            false)) ...[
+                                      const SizedBox(height: 10),
+                                      Wrap(
+                                        spacing: 8,
+                                        runSpacing: 6,
+                                        children: [
+                                          if (profile?.favoriteGenre
+                                                  ?.isNotEmpty ??
+                                              false)
+                                            PsBadge(
+                                              label: profile!.favoriteGenre!,
+                                              color: AppColors.psBlueBright,
+                                              compact: true,
+                                            ),
+                                          if (profile?.favoriteGameTitle
+                                                  ?.isNotEmpty ??
+                                              false)
+                                            PsBadge(
+                                              label:
+                                                  'Fav: ${profile!.favoriteGameTitle}',
+                                              color: AppColors.gold,
+                                              compact: true,
+                                            ),
+                                        ],
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: AppSpacing.lg),
+
+                // 2. Typographic Gaming Stats Ledger
+                Container(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  decoration: const BoxDecoration(
+                    border: Border(
+                      top: BorderSide(color: AppColors.border),
+                      bottom: BorderSide(color: AppColors.border),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _ProfileLedgerCell(
+                          value: '${libraryState.games.length}',
+                          label: 'Library',
+                          onTap: () => context.go('/library'),
+                        ),
+                      ),
+                      Container(
+                          width: 1, height: 28, color: AppColors.border),
+                      Expanded(
+                        child: _ProfileLedgerCell(
+                          value: '$playingCount',
+                          label: 'Playing',
+                          valueColor: AppColors.psBlueBright,
+                          onTap: () => context.go('/library'),
+                        ),
+                      ),
+                      Container(
+                          width: 1, height: 28, color: AppColors.border),
+                      Expanded(
+                        child: _ProfileLedgerCell(
+                          value: '$platDisplay',
+                          label: 'Platinums',
+                          valueColor: AppColors.platinum,
+                          onTap: () => context.push('/trophy-room'),
+                        ),
+                      ),
+                      Container(
+                          width: 1, height: 28, color: AppColors.border),
+                      Expanded(
+                        child: _ProfileLedgerCell(
+                          value: libraryState.averageRating != null
+                              ? libraryState.averageRating!.toStringAsFixed(1)
+                              : '—',
+                          label: 'Avg Score',
+                          valueColor: libraryState.averageRating != null
+                              ? AppColors.gold
+                              : AppColors.textMuted,
+                          onTap: () => context.push('/tier-list'),
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: AppSpacing.md),
 
-                // Stats & Tier Distribution
-                PsCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                // 3. Trophy Progress Summary (if PSN connected)
+                if (psn != null) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  _ProfileSectionHeader(
+                    title: 'Trophy Overview',
+                    actionLabel: 'Trophy Room',
+                    onAction: () => context.push('/trophy-room'),
+                  ),
+                  const SizedBox(height: 8),
+                  TrophyCountsRow(
+                    platinum: psn.platinumCount,
+                    gold: psn.goldCount,
+                    silver: psn.silverCount,
+                    bronze: psn.bronzeCount,
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
                     children: [
-                      Text(
-                        'Gaming Statistics',
-                        style: Theme.of(context).textTheme.titleLarge,
+                      Expanded(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(2),
+                          child: LinearProgressIndicator(
+                            value: psn.trophyProgress / 100,
+                            minHeight: 4,
+                            backgroundColor: AppColors.bgElevated,
+                            color: AppColors.psBlueBright,
+                          ),
+                        ),
                       ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 16,
-                        runSpacing: 10,
-                        children: [
-                          _MiniMetric(
-                            label: 'Total Games',
-                            value: '${libraryState.games.length}',
-                          ),
-                          _MiniMetric(
-                            label: 'Platinums',
-                            value: '${libraryState.platinumGameCount}',
-                          ),
-                          _MiniMetric(
-                            label: 'Avg Rating',
-                            value: libraryState.averageRating != null
-                                ? libraryState.averageRating!.toStringAsFixed(1)
-                                : '—',
-                          ),
-                          _MiniMetric(
-                            label: 'Reviews',
-                            value: '${libraryState.reviews.length}',
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
+                      const SizedBox(width: 10),
                       Text(
-                        'Tier Distribution',
+                        '${psn.trophyProgress}% to Lv.${psn.trophyLevel + 1}',
                         style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        children: TierRank.values
-                            .map((t) => PsBadge(
-                                  label: '${t.value}: ${tierCounts[t]}',
-                                  color: AppColors.textSecondary,
-                                  compact: true,
-                                ))
-                            .toList(),
                       ),
                     ],
                   ),
-                ),
+                ],
 
+                // 4. Platinum Collection Showcase
+                if (platinumGames.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.xl),
+                  _ProfileSectionHeader(
+                    title: 'Platinum Collection (${platinumGames.length})',
+                    actionLabel: 'View all',
+                    onAction: () => context.push('/trophy-room'),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  SizedBox(
+                    height: 184,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: platinumGames.take(12).length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 12),
+                      itemBuilder: (context, idx) {
+                        final ug = platinumGames[idx];
+                        return _ProfilePosterCard(
+                          ug: ug,
+                          gotyYears: libraryState.gotyYearsFor(ug.gameId),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+
+                // 5. Highest Rated Games Showcase
+                if (topRatedGames.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.xl),
+                  _ProfileSectionHeader(
+                    title: 'Top Rated',
+                    actionLabel: 'By Rating',
+                    onAction: () => context.push('/tier-list'),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  SizedBox(
+                    height: 184,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: topRatedGames.take(10).length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 12),
+                      itemBuilder: (context, idx) {
+                        final ug = topRatedGames[idx];
+                        return _ProfilePosterCard(
+                          ug: ug,
+                          gotyYears: libraryState.gotyYearsFor(ug.gameId),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+
+                // 6. Tier List Preview Bar
+                if (totalRanked > 0) ...[
+                  const SizedBox(height: AppSpacing.xl),
+                  _ProfileSectionHeader(
+                    title: 'Tier Distribution',
+                    actionLabel: 'Open Tier List',
+                    onAction: () => context.push('/tier-list'),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  InkWell(
+                    onTap: () => context.push('/tier-list'),
+                    borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                    child: Container(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      decoration: BoxDecoration(
+                        color: AppColors.bgSecondary,
+                        borderRadius:
+                            BorderRadius.circular(AppSpacing.radiusMd),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(4),
+                            child: SizedBox(
+                              height: 10,
+                              child: Row(
+                                children: [
+                                  for (final t in TierRank.values)
+                                    if ((tierCounts[t] ?? 0) > 0)
+                                      Expanded(
+                                        flex: tierCounts[t]!,
+                                        child: ColoredBox(
+                                          color: _tierColor(t),
+                                        ),
+                                      ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 6,
+                            children: [
+                              for (final t in TierRank.values)
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      width: 8,
+                                      height: 8,
+                                      decoration: BoxDecoration(
+                                        color: _tierColor(t),
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      '${t.value}: ${tierCounts[t]}',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+
+                // 7. Personal GOTY Highlight
                 if (latestGoty != null) ...[
-                  const SizedBox(height: AppSpacing.md),
+                  const SizedBox(height: AppSpacing.xl),
+                  _ProfileSectionHeader(
+                    title: 'Personal Game of the Year',
+                    actionLabel: 'All Years',
+                    onAction: () => context.push('/goty'),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
                   PsCard(
-                    borderColor: AppColors.gold.withValues(alpha: 0.45),
+                    borderColor:
+                        const Color(0xFF28B5A1).withValues(alpha: 0.5),
                     onTap: () => context.push('/goty'),
                     child: Row(
                       children: [
                         GameCoverImage(
                           title: latestGoty.game.title,
                           coverUrl: latestGoty.game.coverUrl,
-                          width: 48,
-                          height: 64,
+                          width: 54,
+                          height: 74,
+                          fit: BoxFit.contain,
+                          isGoty: true,
+                          gotyYear: latestGoty.year,
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 14),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               PsBadge(
-                                label: '${latestGoty.year} Game of the Year',
-                                color: AppColors.gold,
+                                label: '${latestGoty.year} Personal GOTY',
+                                color: const Color(0xFF28B5A1),
                                 compact: true,
                               ),
-                              const SizedBox(height: 4),
+                              const SizedBox(height: 5),
                               Text(
                                 latestGoty.game.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: Theme.of(context).textTheme.titleMedium,
                               ),
+                              if (latestGoty.notes.isNotEmpty)
+                                Text(
+                                  latestGoty.notes,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
                             ],
                           ),
                         ),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          color: AppColors.textMuted,
+                        ),
                       ],
                     ),
                   ),
                 ],
 
+                // 8. Featured Platinum Trophies
                 if (libraryState.featuredTrophies.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.md),
-                  PsCard(
-                    onTap: () => context.push('/trophy-room'),
+                  const SizedBox(height: AppSpacing.xl),
+                  _ProfileSectionHeader(
+                    title: 'Featured Trophies',
+                    actionLabel: 'Trophy Room',
+                    onAction: () => context.push('/trophy-room'),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
+                    children: libraryState.featuredTrophies
+                        .map(
+                          (ft) => Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.bgSecondary,
+                              borderRadius:
+                                  BorderRadius.circular(AppSpacing.radiusSm),
+                              border: Border.all(
+                                color: AppColors.platinum
+                                    .withValues(alpha: 0.45),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const TrophySvgIcon(
+                                  type: TrophyType.platinum,
+                                  size: 16,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  ft.gameTitle,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                ],
+
+                // 9. Recent Activity Snapshot
+                if (recentGames.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.xl),
+                  _ProfileSectionHeader(
+                    title: 'Recent Activity',
+                    actionLabel: 'Wrapped',
+                    onAction: () => context.push('/wrapped'),
+                  ),
+                  const SizedBox(height: 6),
+                  Container(
+                    decoration: const BoxDecoration(
+                      border: Border(top: BorderSide(color: AppColors.border)),
+                    ),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'Featured Platinum Trophies',
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 10,
-                          runSpacing: 8,
-                          children: libraryState.featuredTrophies
-                              .map((ft) => Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const TrophySvgIcon(
-                                          type: TrophyType.platinum, size: 16),
-                                      const SizedBox(width: 6),
-                                      Text(ft.gameTitle),
-                                    ],
-                                  ))
-                              .toList(),
-                        ),
+                        for (final ug in recentGames.take(4))
+                          InkWell(
+                            onTap: () => context.push(
+                              '/game/${ug.gameId}',
+                              extra: ug,
+                            ),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              decoration: const BoxDecoration(
+                                border: Border(
+                                  bottom: BorderSide(color: AppColors.border),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  GameCoverImage(
+                                    title: ug.game.title,
+                                    coverUrl: ug.game.coverUrl,
+                                    width: 36,
+                                    height: 48,
+                                    fit: BoxFit.contain,
+                                    trophyBorder: ug.trophyBorderTier,
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          ug.game.title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .titleSmall,
+                                        ),
+                                        Text(
+                                          '${ug.platform} • ${ug.trophyProgress}%'
+                                          '${ug.lastPlayedAt != null ? ' • ${DateFormatters.relativeTime(ug.lastPlayedAt)}' : ''}',
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  if (ug.numericRating != null)
+                                    RatingBadge(
+                                      rating: ug.numericRating!,
+                                      compact: true,
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                   ),
                 ],
 
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: AppSpacing.xl),
 
-                // Settings & Tools Menu
-                PsCard(
-                  padding: EdgeInsets.zero,
+                // 10. Editorial Account & Settings Index
+                const Text(
+                  'ACCOUNT & TOOLS',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.9,
+                    color: AppColors.textMuted,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Container(
+                  decoration: const BoxDecoration(
+                    border: Border(top: BorderSide(color: AppColors.border)),
+                  ),
                   child: Column(
                     children: [
-                      _MenuTile(
+                      _ProfileMenuRow(
                         icon: Icons.link_rounded,
                         title: 'PlayStation Network Integration',
                         subtitle: psn != null
                             ? 'Connected as ${psn.onlineId}'
-                            : 'Connect NPSSO & sync trophies',
+                            : 'Link PSN Online ID & sync trophies',
                         onTap: () => context.push('/psn-connect'),
                       ),
-                      const Divider(),
-                      _MenuTile(
+                      _ProfileMenuRow(
                         icon: Icons.emoji_events_outlined,
                         title: 'Trophy Room',
                         subtitle: 'Platinum showcase & completion overview',
                         onTap: () => context.push('/trophy-room'),
                       ),
-                      const Divider(),
-                      _MenuTile(
+                      _ProfileMenuRow(
                         icon: Icons.auto_awesome_outlined,
                         title: 'Gaming Wrapped',
-                        subtitle: 'Yearly visual recap & PNG export',
+                        subtitle: 'Monthly & yearly visual recap & export',
                         onTap: () => context.push('/wrapped'),
                       ),
-                      const Divider(),
-                      _MenuTile(
+                      _ProfileMenuRow(
                         icon: Icons.lock_outline_rounded,
                         title: 'Profile Privacy & Visibility',
-                        subtitle: 'Row-level privacy controls per section',
+                        subtitle: 'Control what others can view',
                         onTap: () => context.push('/privacy-settings'),
                       ),
-                      const Divider(),
-                      _MenuTile(
+                      _ProfileMenuRow(
                         icon: Icons.backup_outlined,
                         title: 'Backup & Restore (JSON)',
                         subtitle: 'Export library or import validated backup',
                         onTap: () => context.push('/backup-restore'),
                       ),
-                      const Divider(),
-                      _MenuTile(
+                      _ProfileMenuRow(
                         icon: Icons.logout_rounded,
                         title: auth.isLocalPreview
                             ? 'Exit Local Device Mode'
                             : 'Sign Out',
                         subtitle: auth.email ?? '',
-                        onTap: () =>
-                            ref.read(authControllerProvider.notifier).signOut(),
+                        onTap: () => ref
+                            .read(authControllerProvider.notifier)
+                            .signOut(),
                       ),
                     ],
                   ),
@@ -360,29 +771,179 @@ class ProfileScreen extends ConsumerWidget {
   }
 }
 
-class _MiniMetric extends StatelessWidget {
-  const _MiniMetric({required this.label, required this.value});
-  final String label;
-  final String value;
+class _DefaultProfileBackdrop extends StatelessWidget {
+  const _DefaultProfileBackdrop();
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 110,
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0xFF101824),
+            Color(0xFF12151C),
+            Color(0xFF0C1A2E),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileLedgerCell extends StatelessWidget {
+  const _ProfileLedgerCell({
+    required this.value,
+    required this.label,
+    required this.onTap,
+    this.valueColor,
+  });
+
+  final String value;
+  final String label;
+  final Color? valueColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(6),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Text(label, style: Theme.of(context).textTheme.bodySmall),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              color: valueColor ?? AppColors.textPrimary,
+              letterSpacing: -0.3,
+            ),
+          ),
           const SizedBox(height: 2),
-          Text(value, style: Theme.of(context).textTheme.titleLarge),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+              color: AppColors.textSecondary,
+            ),
+          ),
         ],
       ),
     );
   }
 }
 
-class _MenuTile extends StatelessWidget {
-  const _MenuTile({
+class _ProfileSectionHeader extends StatelessWidget {
+  const _ProfileSectionHeader({
+    required this.title,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  final String title;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+        ),
+        if (actionLabel != null && onAction != null)
+          InkWell(
+            onTap: onAction,
+            borderRadius: BorderRadius.circular(4),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              child: Text(
+                '$actionLabel →',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.psBlueBright,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _ProfilePosterCard extends StatelessWidget {
+  const _ProfilePosterCard({
+    required this.ug,
+    this.gotyYears = const [],
+  });
+
+  final UserGame ug;
+  final List<int> gotyYears;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 112,
+      child: InkWell(
+        onTap: () => context.push('/game/${ug.gameId}', extra: ug),
+        borderRadius: BorderRadius.circular(6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: GameCoverImage(
+                      title: ug.game.title,
+                      coverUrl: ug.game.coverUrl,
+                      fit: BoxFit.contain,
+                      borderRadius: 6,
+                      trophyBorder: ug.trophyBorderTier,
+                      isGoty: gotyYears.isNotEmpty,
+                      gotyYears: gotyYears,
+                    ),
+                  ),
+                  if (ug.numericRating != null)
+                    Positioned(
+                      top: 5,
+                      right: 5,
+                      child: RatingBadge(
+                        rating: ug.numericRating!,
+                        compact: true,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              ug.game.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileMenuRow extends StatelessWidget {
+  const _ProfileMenuRow({
     required this.icon,
     required this.title,
     required this.subtitle,
@@ -396,12 +957,43 @@ class _MenuTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      leading: Icon(icon, color: AppColors.psBlueBright),
-      title: Text(title),
-      subtitle: subtitle.isNotEmpty ? Text(subtitle) : null,
-      trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+    return InkWell(
       onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 2),
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: AppColors.border)),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 19, color: AppColors.psBlueBright),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  if (subtitle.isNotEmpty)
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                ],
+              ),
+            ),
+            const Icon(
+              Icons.chevron_right_rounded,
+              size: 18,
+              color: AppColors.textMuted,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

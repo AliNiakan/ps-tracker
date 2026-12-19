@@ -66,7 +66,7 @@ class _TierListScreenState extends ConsumerState<TierListScreen> {
       if (boundary == null) {
         throw StateError('Tier list canvas is not ready for capture.');
       }
-      final image = await boundary.toImage(pixelRatio: 2.0);
+      final image = await boundary.toImage(pixelRatio: 3.0);
       final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
       if (byteData == null) {
         throw StateError('Could not encode PNG image.');
@@ -199,8 +199,8 @@ class _TierListScreenState extends ConsumerState<TierListScreen> {
     required List<UserGame> unranked,
   }) {
     final isWide = MediaQuery.sizeOf(context).width >= 680;
-    final tileWidth = isWide ? 64.0 : 54.0;
-    final tileHeight = isWide ? 88.0 : 74.0;
+    final tileWidth = isWide ? 86.0 : 72.0;
+    final tileHeight = isWide ? 114.0 : 96.0;
 
     return RefreshIndicator(
       color: AppColors.psBlueBright,
@@ -279,7 +279,7 @@ class _TierListScreenState extends ConsumerState<TierListScreen> {
                             tier: TierRank.values[i],
                             color: _tierColor(TierRank.values[i]),
                             games: library.gamesForTier(TierRank.values[i]),
-                            gotyYearFor: library.gotyYearFor,
+                            gotyYearsFor: library.gotyYearsFor,
                             tileWidth: tileWidth,
                             tileHeight: tileHeight,
                             onAcceptGame: (ug, pos) => ref
@@ -362,7 +362,7 @@ class _TierListScreenState extends ConsumerState<TierListScreen> {
                                     ug: ug,
                                     width: tileWidth,
                                     height: tileHeight,
-                                    gotyYear: library.gotyYearFor(ug.gameId),
+                                    gotyYears: library.gotyYearsFor(ug.gameId),
                                     onAssignTier: (t) => ref
                                         .read(libraryProvider.notifier)
                                         .assignTier(
@@ -509,11 +509,11 @@ class _TierListScreenState extends ConsumerState<TierListScreen> {
                 itemCount: ratedSorted.length,
                 itemBuilder: (context, index) {
                   final ug = ratedSorted[index];
-                  final gotyYear = library.gotyYearFor(ug.gameId);
+                  final gotyYears = library.gotyYearsFor(ug.gameId);
                   return _RatingLedgerRow(
                     rank: index + 1,
                     ug: ug,
-                    gotyYear: gotyYear,
+                    gotyYears: gotyYears,
                     onTap: () => context.push('/game/${ug.gameId}', extra: ug),
                   );
                 },
@@ -608,7 +608,7 @@ class _TierRow extends StatelessWidget {
     required this.tier,
     required this.color,
     required this.games,
-    required this.gotyYearFor,
+    required this.gotyYearsFor,
     required this.tileWidth,
     required this.tileHeight,
     required this.onAcceptGame,
@@ -618,7 +618,7 @@ class _TierRow extends StatelessWidget {
   final TierRank tier;
   final Color color;
   final List<UserGame> games;
-  final int? Function(String gameId) gotyYearFor;
+  final List<int> Function(String gameId) gotyYearsFor;
   final double tileWidth;
   final double tileHeight;
   final void Function(UserGame ug, int? position) onAcceptGame;
@@ -746,7 +746,7 @@ class _TierRow extends StatelessWidget {
                                         ug: games[i],
                                         width: tileWidth,
                                         height: tileHeight,
-                                        gotyYear: gotyYearFor(games[i].gameId),
+                                        gotyYears: gotyYearsFor(games[i].gameId),
                                         onAssignTier: (target) =>
                                             onAcceptGame(games[i], target == tier ? i : null),
                                         onMoveLeft: i > 0
@@ -778,7 +778,7 @@ class _TierPosterTile extends StatelessWidget {
     required this.ug,
     required this.width,
     required this.height,
-    this.gotyYear,
+    this.gotyYears = const [],
     this.onAssignTier,
     this.onMoveLeft,
     this.onMoveRight,
@@ -788,7 +788,7 @@ class _TierPosterTile extends StatelessWidget {
   final UserGame ug;
   final double width;
   final double height;
-  final int? gotyYear;
+  final List<int> gotyYears;
   final ValueChanged<TierRank>? onAssignTier;
   final VoidCallback? onMoveLeft;
   final VoidCallback? onMoveRight;
@@ -810,9 +810,10 @@ class _TierPosterTile extends StatelessWidget {
                   coverUrl: ug.game.coverUrl,
                   width: 36,
                   height: 48,
+                  fit: BoxFit.contain,
                   trophyBorder: ug.trophyBorderTier,
-                  isGoty: gotyYear != null,
-                  gotyYear: gotyYear,
+                  isGoty: gotyYears.isNotEmpty,
+                  gotyYears: gotyYears,
                 ),
                 title: Text(ug.game.title),
                 subtitle: Text(
@@ -882,59 +883,72 @@ class _TierPosterTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final hasGoty = gotyYears.isNotEmpty;
     final tile = Tooltip(
       message: ug.numericRating != null
           ? '${ug.game.title} (${ug.numericRating!.toStringAsFixed(1)})'
-          : ug.game.title,
-      child: SizedBox(
-        width: width,
-        height: height,
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: GameCoverImage(
-                title: ug.game.title,
-                coverUrl: ug.game.coverUrl,
-                width: width,
-                height: height,
-                borderRadius: 6,
-                trophyBorder: ug.trophyBorderTier,
-                isGoty: gotyYear != null,
-                gotyYear: gotyYear,
-              ),
-            ),
-            if (ug.numericRating != null)
-              Positioned(
-                top: 4,
-                right: 4,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
-                  decoration: BoxDecoration(
-                    color: const Color(0xEB0E1117),
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(
-                      color: RatingStyle.forScore(ug.numericRating!)
-                          .color
-                          .withValues(alpha: 0.78),
-                      width: 0.9,
-                    ),
-                  ),
-                  child: Text(
-                    ug.numericRating!.toStringAsFixed(
-                      ug.numericRating! % 1 == 0 ? 0 : 1,
-                    ),
-                    style: TextStyle(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w800,
-                      color: RatingStyle.forScore(ug.numericRating!).color,
-                      height: 1.1,
-                    ),
+              '${hasGoty ? ' • GOTY ${gotyYears.join(', ')}' : ''}'
+          : '${ug.game.title}${hasGoty ? ' • GOTY ${gotyYears.join(', ')}' : ''}',
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: width,
+            height: height,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: GameCoverImage(
+                    title: ug.game.title,
+                    coverUrl: ug.game.coverUrl,
+                    width: width,
+                    height: height,
+                    fit: BoxFit.contain,
+                    borderRadius: 6,
+                    trophyBorder: ug.trophyBorderTier,
+                    // GOTY year strip sits outside the cover frame below so it never clips or overlaps art
+                    isGoty: false,
                   ),
                 ),
-              ),
-          ],
-        ),
+                if (ug.numericRating != null)
+                  Positioned(
+                    top: 4,
+                    right: 4,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 4, vertical: 1.5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xEB0E1117),
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(
+                          color: RatingStyle.forScore(ug.numericRating!)
+                              .color
+                              .withValues(alpha: 0.8),
+                          width: 0.9,
+                        ),
+                      ),
+                      child: Text(
+                        ug.numericRating!.toStringAsFixed(
+                          ug.numericRating! % 1 == 0 ? 0 : 1,
+                        ),
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          color: RatingStyle.forScore(ug.numericRating!).color,
+                          height: 1.1,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (hasGoty)
+            GotyVerticalStrip(
+              years: gotyYears,
+              height: height,
+            ),
+        ],
       ),
     );
 
@@ -983,12 +997,12 @@ class _RatingLedgerRow extends StatelessWidget {
     required this.rank,
     required this.ug,
     required this.onTap,
-    this.gotyYear,
+    this.gotyYears = const [],
   });
 
   final int rank;
   final UserGame ug;
-  final int? gotyYear;
+  final List<int> gotyYears;
   final VoidCallback onTap;
 
   @override
@@ -1022,11 +1036,16 @@ class _RatingLedgerRow extends StatelessWidget {
               coverUrl: ug.game.coverUrl,
               width: 56,
               height: 76,
+              fit: BoxFit.contain,
               borderRadius: 6,
               trophyBorder: ug.trophyBorderTier,
-              isGoty: gotyYear != null,
-              gotyYear: gotyYear,
+              isGoty: false,
             ),
+            if (gotyYears.isNotEmpty)
+              GotyVerticalStrip(
+                years: gotyYears,
+                height: 76,
+              ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -1036,10 +1055,11 @@ class _RatingLedgerRow extends StatelessWidget {
                     ug.game.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ),
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
                   const SizedBox(height: 3),
                   Text(
@@ -1048,7 +1068,10 @@ class _RatingLedgerRow extends StatelessWidget {
                     '${ug.trophyProgress > 0 ? ' • ${ug.trophyProgress}%' : ''}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                 ],
               ),

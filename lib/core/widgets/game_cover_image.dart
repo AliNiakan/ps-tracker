@@ -20,6 +20,8 @@ class GameCoverImage extends StatelessWidget {
     this.trophyBorder,
     this.isGoty = false,
     this.gotyYear,
+    this.gotyYears,
+    this.memCacheWidth,
   });
 
   final String title;
@@ -33,6 +35,8 @@ class GameCoverImage extends StatelessWidget {
   final TrophyBorderTier? trophyBorder;
   final bool isGoty;
   final int? gotyYear;
+  final List<int>? gotyYears;
+  final int? memCacheWidth;
 
   TrophyBorderTier get _resolvedBorder =>
       trophyBorder ??
@@ -72,28 +76,39 @@ class GameCoverImage extends StatelessWidget {
         ? (borderRadius - (outerPad + innerPad)).clamp(2.0, borderRadius).toDouble()
         : borderRadius;
 
+    final resolvedGotyYears = gotyYears ??
+        (gotyYear != null ? [gotyYear!] : const <int>[]);
+    final showGoty = isGoty || resolvedGotyYears.isNotEmpty;
+
     final coverVisual = ClipRRect(
       borderRadius: BorderRadius.circular(innerRadius),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          resolvedUrl != null
-              ? CachedNetworkImage(
-                  imageUrl: resolvedUrl,
-                  fit: fit,
-                  memCacheWidth: 360,
-                  fadeInDuration: const Duration(milliseconds: 140),
-                  placeholder: (_, __) => _FallbackCover(title: title),
-                  errorWidget: (_, __, ___) => _FallbackCover(title: title),
-                )
-              : _FallbackCover(title: title),
-          if (isGoty)
-            Positioned(
-              left: 5,
-              bottom: 5,
-              child: GotyCornerIndicator(year: gotyYear),
-            ),
-        ],
+      child: ColoredBox(
+        color: const Color(0xFF0A0C10),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            resolvedUrl != null
+                ? CachedNetworkImage(
+                    imageUrl: resolvedUrl,
+                    fit: fit,
+                    memCacheWidth: memCacheWidth,
+                    filterQuality: FilterQuality.medium,
+                    fadeInDuration: const Duration(milliseconds: 140),
+                    placeholder: (_, __) => _FallbackCover(title: title),
+                    errorWidget: (_, __, ___) => _FallbackCover(title: title),
+                  )
+                : _FallbackCover(title: title),
+            if (showGoty)
+              Positioned(
+                left: 4,
+                bottom: 4,
+                child: GotyCornerIndicator(
+                  year: gotyYear,
+                  years: resolvedGotyYears,
+                ),
+              ),
+          ],
+        ),
       ),
     );
 
@@ -197,32 +212,48 @@ class GameCoverImage extends StatelessWidget {
   }
 }
 
-/// Subtle TGA-inspired personal Game of the Year micro-indicator on cover art.
+/// Compact, subtle TGA-inspired personal GOTY year tag (e.g. `'26`).
 class GotyCornerIndicator extends StatelessWidget {
-  const GotyCornerIndicator({super.key, this.year});
+  const GotyCornerIndicator({super.key, this.year, this.years});
   final int? year;
+  final List<int>? years;
+
+  static String formatYearsLabel(int? year, List<int>? years) {
+    final list = (years != null && years.isNotEmpty)
+        ? years
+        : (year != null ? [year] : const <int>[]);
+    if (list.isEmpty) return '★';
+    return list
+        .take(2)
+        .map((y) => "'${y.toString().substring(y.toString().length - 2)}")
+        .join('·');
+  }
 
   @override
   Widget build(BuildContext context) {
-    final shortYear =
-        year != null ? "'${year!.toString().substring(2)}" : '';
+    final label = formatYearsLabel(year, years);
+    final tooltipYears = (years != null && years!.isNotEmpty)
+        ? years!.join(', ')
+        : (year?.toString() ?? '');
     return Tooltip(
-      message: year != null ? 'Personal $year GOTY' : 'Personal GOTY Winner',
+      message: tooltipYears.isNotEmpty
+          ? 'Personal GOTY ($tooltipYears)'
+          : 'Personal GOTY Winner',
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              Color(0xEE0B171A),
-              Color(0xEE0C1320),
+              Color(0xF00B171A),
+              Color(0xF00C1524),
             ],
           ),
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(3.5),
           border: Border.all(
             color: const Color(0xFF28B5A1),
-            width: 1.0,
+            width: 0.9,
           ),
           boxShadow: const [
             BoxShadow(
@@ -232,25 +263,78 @@ class GotyCornerIndicator extends StatelessWidget {
             ),
           ],
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
+        child: Text(
+          label,
+          style: const TextStyle(
+            fontSize: 8.5,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.3,
+            color: Color(0xFFCCFBF1),
+            height: 1.05,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Slim vertical GOTY year strip placed beside cover artwork (never overlaps or clips).
+class GotyVerticalStrip extends StatelessWidget {
+  const GotyVerticalStrip({
+    super.key,
+    required this.years,
+    required this.height,
+  });
+
+  final List<int> years;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    if (years.isEmpty) return const SizedBox.shrink();
+    final tooltipText = 'Personal GOTY (${years.join(', ')})';
+    return Tooltip(
+      message: tooltipText,
+      child: Container(
+        width: 17,
+        height: height,
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Color(0xFF0E2326),
+              Color(0xFF0E1B2B),
+            ],
+          ),
+          borderRadius: const BorderRadius.horizontal(
+            right: Radius.circular(4),
+          ),
+          border: Border.all(
+            color: const Color(0xFF28B5A1).withValues(alpha: 0.78),
+            width: 0.9,
+          ),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(
-              Icons.emoji_events_outlined,
-              size: 10,
-              color: Color(0xFF4ADBC7),
-            ),
-            const SizedBox(width: 3),
-            Text(
-              shortYear.isEmpty ? 'MY GOTY' : 'GOTY $shortYear',
-              style: const TextStyle(
-                fontSize: 8.5,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.4,
-                color: Color(0xFFE6FFF9),
-                height: 1.1,
+            for (var i = 0; i < years.take(3).length; i++) ...[
+              if (i > 0) const SizedBox(height: 3),
+              RotatedBox(
+                quarterTurns: 3,
+                child: Text(
+                  "'${years[i].toString().substring(years[i].toString().length - 2)}",
+                  maxLines: 1,
+                  style: const TextStyle(
+                    fontSize: 8.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.4,
+                    color: Color(0xFFCCFBF1),
+                    height: 1.0,
+                  ),
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),

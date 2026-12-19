@@ -21,18 +21,53 @@ import '../../providers/profile_provider.dart';
 import '../../providers/social_provider.dart';
 import '../auth/auth_controller.dart';
 
-class HomeScreen extends ConsumerWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
-  String _timeGreeting() {
-    final hour = DateTime.now().hour;
-    if (hour < 12) return 'GOOD MORNING';
-    if (hour < 18) return 'GOOD AFTERNOON';
-    return 'GOOD EVENING';
+  /// Returns an uppercase greeting matching the user's local device time:
+  /// - 05:00–11:59: GOOD MORNING
+  /// - 12:00–17:59: GOOD AFTERNOON
+  /// - 18:00–21:59: GOOD EVENING
+  /// - 22:00–04:59: GOOD NIGHT
+  static String greetingForTime(DateTime localTime) {
+    final hour = localTime.hour;
+    if (hour >= 5 && hour < 12) return 'GOOD MORNING';
+    if (hour >= 12 && hour < 18) return 'GOOD AFTERNOON';
+    if (hour >= 18 && hour < 22) return 'GOOD EVENING';
+    return 'GOOD NIGHT';
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen>
+    with WidgetsBindingObserver {
+  DateTime _localNow = DateTime.now().toLocal();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      setState(() => _localNow = DateTime.now().toLocal());
+    }
+  }
+
+  String _timeGreeting() => HomeScreen.greetingForTime(_localNow);
+
+  @override
+  Widget build(BuildContext context) {
     final auth = ref.watch(authControllerProvider);
     final profileState = ref.watch(profileProvider);
     final libraryState = ref.watch(libraryProvider);
@@ -85,6 +120,7 @@ class HomeScreen extends ConsumerWidget {
           color: AppColors.psBlueBright,
           backgroundColor: AppColors.bgElevated,
           onRefresh: () async {
+            setState(() => _localNow = DateTime.now().toLocal());
             await Future.wait([
               ref.read(profileProvider.notifier).load(),
               ref.read(libraryProvider.notifier).load(),

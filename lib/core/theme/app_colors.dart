@@ -22,9 +22,9 @@ class AppColors {
   static const Color violetSubtle = Color(0xFF211D30);
 
   // Neutral Typography
-  static const Color textPrimary = Color(0xFFF5F6F8);
-  static const Color textSecondary = Color(0xFFA1A6B2);
-  static const Color textMuted = Color(0xFF6C727F);
+  static const Color textPrimary = Color(0xFFF3F5F8);
+  static const Color textSecondary = Color(0xFFB4BAC6);
+  static const Color textMuted = Color(0xFF8C93A3);
 
   // Semantic
   static const Color success = Color(0xFF22C55E);

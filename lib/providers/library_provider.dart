@@ -59,10 +59,18 @@ class LibraryState extends Equatable {
   int get platinumGameCount => games.where((g) => g.isPlatinum).length;
 
   int? gotyYearFor(String gameId) {
-    for (final g in gotyList) {
-      if (g.gameId == gameId) return g.year;
-    }
-    return null;
+    final years = gotyYearsFor(gameId);
+    return years.isEmpty ? null : years.first;
+  }
+
+  List<int> gotyYearsFor(String gameId) {
+    final years = gotyList
+        .where((g) => g.gameId == gameId)
+        .map((g) => g.year)
+        .toSet()
+        .toList()
+      ..sort((a, b) => b.compareTo(a));
+    return years;
   }
 
   double? get averageRating {
