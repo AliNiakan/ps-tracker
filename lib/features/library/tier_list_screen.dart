@@ -1197,8 +1197,7 @@ class _PublicShareSheetState extends State<_PublicShareSheet> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _error =
-              'Could not load sharing settings. Ensure migration 0007_public_tier_list_sharing.sql is applied in Supabase.';
+          _error = 'Could not load sharing settings: $e';
           _loading = false;
         });
       }

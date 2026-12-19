@@ -42,3 +42,11 @@ CREATE POLICY "Owner delete own shared tier list" ON public.shared_tier_lists
     FOR DELETE
     TO authenticated
     USING (auth.uid() = user_id);
+
+-- Explicit table grants required because 0003_rls_policies.sql only granted
+-- privileges on tables that existed before migration 0007.
+GRANT SELECT ON TABLE public.shared_tier_lists TO anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.shared_tier_lists TO authenticated;
+GRANT ALL ON TABLE public.shared_tier_lists TO service_role;
+
+NOTIFY pgrst, 'reload schema';
