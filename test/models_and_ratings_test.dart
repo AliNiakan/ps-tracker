@@ -198,7 +198,7 @@ void main() {
       expect(zeroManualOverride.effectiveStatus, GameStatus.playing);
       expect(zeroManualOverride.isCurrentlyPlaying, isTrue);
 
-      const startedWithTrophies = UserGame(
+      final startedWithTrophies = UserGame(
         id: 'ug1',
         userId: 'u1',
         gameId: 'g0',
@@ -207,6 +207,7 @@ void main() {
         isPsnVerified: true,
         earnedBronze: 2,
         trophyProgress: 10,
+        lastPlayedAt: DateTime.now().subtract(const Duration(days: 2)),
       );
       expect(startedWithTrophies.effectiveStatus, GameStatus.playing);
       expect(startedWithTrophies.isCurrentlyPlaying, isTrue);
@@ -219,8 +220,8 @@ void main() {
           username: 'friend_one',
           displayName: 'Friend One',
         ),
-        games: const [
-          UserGame(
+        games: [
+          const UserGame(
             id: '1',
             userId: 'f1',
             gameId: 'g1',
@@ -231,7 +232,7 @@ void main() {
             isPsnVerified: true,
             tier: TierRank.goat,
           ),
-          UserGame(
+          const UserGame(
             id: '2',
             userId: 'f1',
             gameId: 'g2',
@@ -244,13 +245,14 @@ void main() {
             id: '3',
             userId: 'f1',
             gameId: 'g3',
-            game: Game(id: 'g3', title: 'Alan Wake 2'),
+            game: const Game(id: 'g3', title: 'Alan Wake 2'),
             status: GameStatus.playing,
             isPsnVerified: true,
             earnedSilver: 2,
             trophyProgress: 35,
+            lastPlayedAt: DateTime.now().subtract(const Duration(days: 3)),
           ),
-          UserGame(
+          const UserGame(
             id: '4',
             userId: 'f1',
             gameId: 'g4',
