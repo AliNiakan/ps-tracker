@@ -114,11 +114,13 @@ void main() {
       expect(find.text('Astro Bot'), findsOneWidget);
       expect(find.text('Overhyped Game'), findsOneWidget);
 
+      await tester.ensureVisible(find.text('Surprises (1)'));
       await tester.tap(find.text('Surprises (1)'));
       await tester.pumpAndSettle();
       expect(find.text('Astro Bot'), findsOneWidget);
       expect(find.text('Overhyped Game'), findsNothing);
 
+      await tester.ensureVisible(find.text('Letdowns (1)'));
       await tester.tap(find.text('Letdowns (1)'));
       await tester.pumpAndSettle();
       expect(find.text('Overhyped Game'), findsOneWidget);
