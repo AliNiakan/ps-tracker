@@ -144,7 +144,7 @@ void main() {
       expect(find.text('Avg 84 (3)'), findsOneWidget);
 
       // Tap open game -> submit prediction
-      await tester.tap(find.text('Open Upcoming Title'));
+      await tester.tap(find.text('Open Upcoming Title').first);
       await tester.pumpAndSettle();
       expect(find.text("Predict Critics' Metascore"), findsOneWidget);
       expect(find.text('Submit Prediction'), findsOneWidget);
@@ -152,11 +152,13 @@ void main() {
       await tester.tap(find.text('Submit Prediction'));
       await tester.pumpAndSettle();
       expect(find.text('Update Prediction'), findsOneWidget);
-      await tester.tap(find.text('Close'));
+      final closeBtn = find.widgetWithText(TextButton, 'Close');
+      await tester.ensureVisible(closeBtn);
+      await tester.tap(closeBtn);
       await tester.pumpAndSettle();
 
       // Switch to Leaderboard tab
-      await tester.tap(find.text('Leaderboard'));
+      await tester.tap(find.widgetWithText(Tab, 'Leaderboard'));
       await tester.pumpAndSettle();
       expect(find.text('AccuracyLeader'), findsOneWidget);
       expect(find.text('AlmostQualified'), findsOneWidget);

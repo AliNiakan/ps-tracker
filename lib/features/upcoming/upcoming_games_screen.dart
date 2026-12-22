@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/widgets/game_cover_image.dart';
@@ -259,12 +258,14 @@ class _UpcomingGamesScreenState extends State<UpcomingGamesScreen>
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        PsBadge(
-                          label: 'Source: ${_result!.sourceLabel}',
-                          color: _result!.note == null
-                              ? AppColors.psBlueBright
-                              : AppColors.textSecondary,
-                          compact: true,
+                        Flexible(
+                          child: PsBadge(
+                            label: 'Source: ${_result!.sourceLabel}',
+                            color: _result!.note == null
+                                ? AppColors.psBlueBright
+                                : AppColors.textSecondary,
+                            compact: true,
+                          ),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
@@ -373,22 +374,25 @@ class _UpcomingGamesScreenState extends State<UpcomingGamesScreen>
             child: ConstrainedBox(
               constraints:
                   const BoxConstraints(maxWidth: AppSpacing.maxContentWidth),
-              child: Row(
-                children: [
-                  for (final option in const <(String, int?)>[
-                    ('All Time', null),
-                    ('30 Days', 30),
-                    ('This Year', 365),
-                  ]) ...[
-                    ChoiceChip(
-                      label: Text(option.$1),
-                      selected: _leaderboardPeriodDays == option.$2,
-                      onSelected: (_) =>
-                          _loadLeaderboard(periodDays: option.$2),
-                    ),
-                    const SizedBox(width: 8),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final option in const <(String, int?)>[
+                      ('All Time', null),
+                      ('30 Days', 30),
+                      ('This Year', 365),
+                    ]) ...[
+                      ChoiceChip(
+                        label: Text(option.$1),
+                        selected: _leaderboardPeriodDays == option.$2,
+                        onSelected: (_) =>
+                            _loadLeaderboard(periodDays: option.$2),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),
@@ -646,7 +650,7 @@ class _PredictionSheetState extends State<_PredictionSheet> {
       await widget.repository.deletePrediction(widget.game.id);
       widget.onDeleted();
       if (!mounted) return;
-      context.pop();
+      Navigator.of(context).pop();
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -962,7 +966,7 @@ class _PredictionSheetState extends State<_PredictionSheet> {
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton(
-                  onPressed: () => context.pop(),
+                  onPressed: () => Navigator.of(context).pop(),
                   child: const Text('Close'),
                 ),
               ),
