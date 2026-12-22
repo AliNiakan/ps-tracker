@@ -3,6 +3,25 @@ import 'game.dart';
 
 enum TrophyBorderTier { platinum, gold, silver, none }
 
+enum DropReason {
+  tooHard('too_hard', 'Too hard'),
+  gotBoring('got_boring', 'Got boring'),
+  noTime('no_time', 'No time'),
+  other('other', 'Other');
+
+  const DropReason(this.value, this.label);
+  final String value;
+  final String label;
+
+  static DropReason? fromString(String? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    for (final r in DropReason.values) {
+      if (r.value == raw) return r;
+    }
+    return null;
+  }
+}
+
 enum GameStatus {
   none('none', 'No Status'),
   playing('playing', 'Playing'),
@@ -159,6 +178,28 @@ class UserGame extends Equatable {
 
   bool get isSurprise => expectationDelta != null && expectationDelta! > 0;
   bool get isLetdown => expectationDelta != null && expectationDelta! < 0;
+
+  DropReason? get parsedDropReason => DropReason.fromString(dropReason);
+
+  bool get isStartedUnfinished =>
+      !isPlatinum &&
+      trophyProgress < 100 &&
+      (trophyProgress > 0 ||
+          totalEarnedTrophies > 0 ||
+          (playtimeMinutes ?? 0) > 0 ||
+          lastPlayedAt != null);
+
+  /// True for started, unfinished games with no activity for 30+ days.
+  bool get isDropInsightCandidate =>
+      isStartedUnfinished &&
+      lastPlayedAt != null &&
+      DateTime.now().difference(lastPlayedAt!).inDays >= 30;
+
+  /// True when a dismissible drop-reason prompt should be shown.
+  bool get shouldShowDropPrompt =>
+      isDropInsightCandidate &&
+      dropReason == null &&
+      dropPromptDismissedAt == null;
 
   TierRank? get effectiveTier => tier ?? TierRank.fromRating(numericRating);
 

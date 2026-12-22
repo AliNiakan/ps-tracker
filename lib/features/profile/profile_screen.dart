@@ -826,6 +826,12 @@ class ProfileScreen extends ConsumerWidget {
                         onTap: () => context.push('/expectations'),
                       ),
                       _ProfileMenuRow(
+                        icon: Icons.pause_circle_outline_rounded,
+                        title: 'Where Did You Drop It?',
+                        subtitle: 'Review inactive games & common drop reasons',
+                        onTap: () => context.push('/dropped-insights'),
+                      ),
+                      _ProfileMenuRow(
                         icon: Icons.lock_outline_rounded,
                         title: 'Profile Privacy & Visibility',
                         subtitle: 'Control what others can view',
