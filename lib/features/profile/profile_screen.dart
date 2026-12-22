@@ -12,6 +12,7 @@ import '../../core/widgets/ps_badge.dart';
 import '../../core/widgets/ps_card.dart';
 import '../../core/widgets/rating_display.dart';
 import '../../core/widgets/trophy_icon.dart';
+import '../../core/widgets/user_predictions_section.dart';
 import '../../models/game.dart';
 import '../../models/user_game.dart';
 import '../../providers/library_provider.dart';
@@ -651,7 +652,19 @@ class ProfileScreen extends ConsumerWidget {
                   ),
                 ],
 
-                // 8. Featured Platinum Trophies
+                // 8. Metascore Predictions
+                if (auth.userId != null) ...[
+                  const SizedBox(height: AppSpacing.xl),
+                  UserPredictionsSection(
+                    userId: auth.userId!,
+                    title: 'Metascore Predictions',
+                    actionLabel: 'Upcoming Games',
+                    onAction: () => context.push('/upcoming'),
+                    showEmptyHint: true,
+                  ),
+                ],
+
+                // 9. Featured Platinum Trophies
                 if (libraryState.featuredTrophies.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.xl),
                   _ProfileSectionHeader(

@@ -11,6 +11,7 @@ import '../../core/widgets/ps_badge.dart';
 import '../../core/widgets/ps_card.dart';
 import '../../core/widgets/ps_empty_state.dart';
 import '../../core/widgets/ps_skeleton.dart';
+import '../../core/widgets/user_predictions_section.dart';
 import '../../core/widgets/rating_display.dart';
 import '../../core/widgets/trophy_icon.dart';
 import '../../models/game.dart';
@@ -563,6 +564,16 @@ class _FriendProfileScreenState extends ConsumerState<FriendProfileScreen> {
         if (bundle.latestGoty != null) {
           sections.add(_FriendGotyBanner(goty: bundle.latestGoty!));
         }
+
+        sections.add(
+          UserPredictionsSection(
+            userId: widget.userId,
+            title: 'Metascore Predictions',
+            actionLabel: 'Upcoming Games',
+            onAction: () => context.push('/upcoming'),
+            showEmptyHint: false,
+          ),
+        );
 
         if (allWantToPlay.isNotEmpty) {
           sections.add(_FriendWantToPlaySection(

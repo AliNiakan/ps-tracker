@@ -264,8 +264,61 @@ class LeaderboardEntry extends Equatable {
       ];
 }
 
+class UserPredictionEntry extends Equatable {
+  const UserPredictionEntry({
+    required this.id,
+    required this.upcomingGameId,
+    required this.title,
+    this.coverUrl,
+    this.predictedScore = 0,
+    this.actualMetascore,
+    this.isLocked = false,
+    this.updatedAt,
+  });
+
+  final String id;
+  final String upcomingGameId;
+  final String title;
+  final String? coverUrl;
+  final int predictedScore;
+  final int? actualMetascore;
+  final bool isLocked;
+  final DateTime? updatedAt;
+
+  int? get error =>
+      actualMetascore == null ? null : (predictedScore - actualMetascore!).abs();
+
+  bool get isScored => actualMetascore != null;
+
+  factory UserPredictionEntry.fromJson(Map<String, dynamic> json) {
+    return UserPredictionEntry(
+      id: json['id']?.toString() ?? '',
+      upcomingGameId: json['upcoming_game_id']?.toString() ?? '',
+      title: json['title']?.toString() ?? 'Untitled',
+      coverUrl: json['cover_url']?.toString(),
+      predictedScore: (json['predicted_score'] as num?)?.round() ?? 0,
+      actualMetascore: (json['actual_metascore'] as num?)?.round(),
+      isLocked: json['is_locked'] == true,
+      updatedAt: json['updated_at'] != null
+          ? DateTime.tryParse(json['updated_at'].toString())
+          : null,
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+        id,
+        upcomingGameId,
+        title,
+        predictedScore,
+        actualMetascore,
+        isLocked,
+      ];
+}
+
 abstract class MetascorePredictionsRepository {
   Future<Map<String, MetascorePrediction>> fetchMyPredictions();
+  Future<List<UserPredictionEntry>> fetchUserPredictions(String userId);
   Future<Map<String, CommunityGameSummary>> fetchCommunitySummaries();
   Future<UpcomingGameStats> fetchGameStats(String upcomingGameId);
   Future<List<GamePredictionResultRow>> fetchGameResults(String upcomingGameId);
@@ -319,6 +372,28 @@ class SupabaseMetascorePredictionsRepository
     } catch (_) {
       return const {};
     }
+  }
+
+  @override
+  Future<List<UserPredictionEntry>> fetchUserPredictions(String userId) async {
+    final client = SupabaseService.instance.client;
+    if (client == null || !isUuid(userId)) return const [];
+
+    try {
+      final res = await client.rpc(
+        'get_user_metascore_predictions',
+        params: {'target_user_id': userId},
+      );
+      if (res is List<dynamic>) {
+        return res
+            .whereType<Map<String, dynamic>>()
+            .map(UserPredictionEntry.fromJson)
+            .toList();
+      }
+    } catch (_) {
+      // Migration 0012 may not be applied yet.
+    }
+    return const [];
   }
 
   @override
