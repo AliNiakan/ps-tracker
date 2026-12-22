@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../models/user_game.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
+import 'ps_badge.dart';
 
 class RatingStyle {
   const RatingStyle({
