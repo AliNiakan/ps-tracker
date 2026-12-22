@@ -820,6 +820,12 @@ class ProfileScreen extends ConsumerWidget {
                         onTap: () => context.push('/wrapped'),
                       ),
                       _ProfileMenuRow(
+                        icon: Icons.balance_rounded,
+                        title: 'Expectation vs. Reality',
+                        subtitle: 'Predicted scores, surprises & letdowns',
+                        onTap: () => context.push('/expectations'),
+                      ),
+                      _ProfileMenuRow(
                         icon: Icons.lock_outline_rounded,
                         title: 'Profile Privacy & Visibility',
                         subtitle: 'Control what others can view',

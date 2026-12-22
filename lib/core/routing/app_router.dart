@@ -12,6 +12,7 @@ import '../../features/library/library_screen.dart';
 import '../../features/library/public_tier_list_screen.dart';
 import '../../features/library/tier_list_screen.dart';
 import '../../features/lists/cant_wait_for_screen.dart';
+import '../../features/lists/expectations_screen.dart';
 import '../../features/lists/goals_screen.dart';
 import '../../features/lists/goty_screen.dart';
 import '../../features/lists/journal_screen.dart';
@@ -170,6 +171,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/wrapped',
         builder: (context, state) => const WrappedScreen(),
+      ),
+      GoRoute(
+        path: '/expectations',
+        builder: (context, state) => const ExpectationsScreen(),
       ),
       GoRoute(
         path: '/compare-reviews',

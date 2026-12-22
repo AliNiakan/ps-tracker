@@ -465,6 +465,21 @@ class _GameDetailScreenState extends ConsumerState<GameDetailScreen> {
                               );
                         },
                       ),
+                      const SizedBox(height: 14),
+                      _ExpectationCard(
+                        game: game,
+                        userGame: userGame,
+                        onSavePrediction: (val) => ref
+                            .read(libraryProvider.notifier)
+                            .setPredictedRating(
+                              game: game,
+                              predictedRating: val,
+                              platform: userGame?.platform ??
+                                  (game.platforms.isEmpty
+                                      ? 'PS5'
+                                      : game.platforms.first),
+                            ),
+                      ),
                       const SizedBox(height: 10),
                       TextField(
                         controller: _notesCtrl,
@@ -734,6 +749,157 @@ class _GameDetailScreenState extends ConsumerState<GameDetailScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _ExpectationCard extends StatefulWidget {
+  const _ExpectationCard({
+    required this.game,
+    required this.userGame,
+    required this.onSavePrediction,
+  });
+
+  final Game game;
+  final UserGame? userGame;
+  final Future<void> Function(double? predictedRating) onSavePrediction;
+
+  @override
+  State<_ExpectationCard> createState() => _ExpectationCardState();
+}
+
+class _ExpectationCardState extends State<_ExpectationCard> {
+  double _draft = 7.5;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _draft = widget.userGame?.predictedRating ?? 7.5;
+  }
+
+  @override
+  void didUpdateWidget(covariant _ExpectationCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.userGame?.predictedRating !=
+            widget.userGame?.predictedRating &&
+        widget.userGame?.predictedRating != null) {
+      _draft = widget.userGame!.predictedRating!;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ug = widget.userGame;
+    final locked = ug?.isPredictionLocked ?? false;
+    final predicted = ug?.predictedRating;
+    final actual = ug?.numericRating;
+    final delta = ug?.expectationDelta;
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: AppColors.bgElevated,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                locked ? Icons.lock_outline_rounded : Icons.balance_rounded,
+                size: 16,
+                color: AppColors.textSecondary,
+              ),
+              const SizedBox(width: 6),
+              const Expanded(
+                child: Text(
+                  'Expectation vs. Reality',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              if (delta != null)
+                Text(
+                  '${delta > 0 ? '+' : ''}${delta.toStringAsFixed(1)}',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: delta > 0
+                        ? AppColors.success
+                        : (delta < 0
+                            ? AppColors.error
+                            : AppColors.textSecondary),
+                  ),
+                )
+              else if (locked)
+                const Text(
+                  'Locked',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: AppColors.textMuted,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          if (locked)
+            Text(
+              predicted == null
+                  ? 'Prediction locked because play has started.'
+                  : 'Predicted ${predicted.toStringAsFixed(1)}'
+                      '${actual != null ? '  →  Actual ${actual.toStringAsFixed(1)}' : '  •  Rate after finishing to see the difference.'}',
+              style: Theme.of(context).textTheme.bodySmall,
+            )
+          else ...[
+            Text(
+              'Predict a rating before you start (${_draft.toStringAsFixed(1)} / 10). Locks automatically once you play.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            Slider(
+              value: _draft,
+              min: 1.0,
+              max: 10.0,
+              divisions: 18,
+              onChanged: (v) => setState(() => _draft = (v * 2).round() / 2),
+            ),
+            Row(
+              children: [
+                ElevatedButton(
+                  onPressed: _saving
+                      ? null
+                      : () async {
+                          setState(() => _saving = true);
+                          await widget.onSavePrediction(_draft);
+                          if (mounted) setState(() => _saving = false);
+                        },
+                  child: Text(
+                    predicted == null ? 'Save Prediction' : 'Update Prediction',
+                  ),
+                ),
+                if (predicted != null) ...[
+                  const SizedBox(width: 8),
+                  TextButton(
+                    onPressed: _saving
+                        ? null
+                        : () async {
+                            setState(() => _saving = true);
+                            await widget.onSavePrediction(null);
+                            if (mounted) setState(() => _saving = false);
+                          },
+                    child: const Text('Clear'),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ],
       ),
     );
   }
