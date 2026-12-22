@@ -30,6 +30,7 @@ import '../../features/social/notifications_screen.dart';
 import '../../features/social/social_screen.dart';
 import '../../features/trophies/psn_connect_screen.dart';
 import '../../features/trophies/trophy_room_screen.dart';
+import '../../features/upcoming/upcoming_games_screen.dart';
 import '../../models/game.dart';
 import '../../models/user_game.dart';
 import '../../providers/social_provider.dart';
@@ -180,6 +181,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/dropped-insights',
         builder: (context, state) => const DroppedInsightsScreen(),
+      ),
+      GoRoute(
+        path: '/upcoming',
+        builder: (context, state) => const UpcomingGamesScreen(),
       ),
       GoRoute(
         path: '/compare-reviews',

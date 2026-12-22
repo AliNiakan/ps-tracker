@@ -832,6 +832,12 @@ class ProfileScreen extends ConsumerWidget {
                         onTap: () => context.push('/dropped-insights'),
                       ),
                       _ProfileMenuRow(
+                        icon: Icons.event_available_rounded,
+                        title: 'Upcoming Games',
+                        subtitle: 'Announced PS releases & Metascore Arena',
+                        onTap: () => context.push('/upcoming'),
+                      ),
+                      _ProfileMenuRow(
                         icon: Icons.lock_outline_rounded,
                         title: 'Profile Privacy & Visibility',
                         subtitle: 'Control what others can view',
