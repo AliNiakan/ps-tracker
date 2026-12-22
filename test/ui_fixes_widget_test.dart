@@ -313,14 +313,14 @@ void main() {
   testWidgets(
       'FriendProfileScreen displays clean header without technical ID and omits Completed',
       (tester) async {
-    const publicBundle = FriendProfileBundle(
-      profile: UserProfile(
+    final publicBundle = FriendProfileBundle(
+      profile: const UserProfile(
         id: 'friend-1',
         username: 'trophy_pro_a1b2c3',
         displayName: 'Trophy Pro',
         psnOnlineId: 'TrophyProPSN',
       ),
-      psnAccount: ConnectedPsnAccount(
+      psnAccount: const ConnectedPsnAccount(
         id: 'psn-1',
         userId: 'friend-1',
         onlineId: 'TrophyProPSN',
@@ -332,7 +332,7 @@ void main() {
         bronzeCount: 700,
       ),
       games: [
-        UserGame(
+        const UserGame(
           id: 'ug1',
           userId: 'friend-1',
           gameId: 'g1',
@@ -348,13 +348,14 @@ void main() {
           id: 'ug2',
           userId: 'friend-1',
           gameId: 'g2',
-          game: Game(id: 'g2', title: 'God of War Ragnarok'),
+          game: const Game(id: 'g2', title: 'God of War Ragnarok'),
           status: GameStatus.playing,
           earnedBronze: 4,
           trophyProgress: 25,
           isPsnVerified: true,
           numericRating: 9.0,
           tier: TierRank.s,
+          lastPlayedAt: DateTime.now().subtract(const Duration(days: 2)),
         ),
       ],
     );
