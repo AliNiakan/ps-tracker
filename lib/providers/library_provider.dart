@@ -383,9 +383,6 @@ class LibraryController extends StateNotifier<LibraryState> {
     } catch (_) {
       final fallback = Map<String, dynamic>.from(payload)
         ..remove('is_manual_status')
-        ..remove('predicted_rating')
-        ..remove('predicted_rating_locked')
-        ..remove('predicted_at')
         ..remove('drop_reason')
         ..remove('drop_reason_note')
         ..remove('drop_prompt_dismissed_at');
@@ -395,56 +392,6 @@ class LibraryController extends StateNotifier<LibraryState> {
       await client
           .from('user_games')
           .upsert(fallback, onConflict: 'user_id,game_id');
-    }
-  }
-
-  /// Sets or clears a pre-play predicted rating (1.0–10.0, half steps).
-  /// Silently no-ops if the game's prediction is already locked by play.
-  Future<void> setPredictedRating({
-    required Game game,
-    required double? predictedRating,
-    String platform = 'PS5',
-  }) async {
-    final existingIdx = state.games.indexWhere((g) => g.gameId == game.id);
-    if (existingIdx >= 0 && state.games[existingIdx].isPredictionLocked) {
-      return;
-    }
-
-    final syncedGame = await _ensureCloudGame(game);
-    final updatedItem = existingIdx >= 0
-        ? state.games[existingIdx].copyWith(
-            game: syncedGame,
-            gameId: syncedGame.id,
-            predictedRating: predictedRating,
-            clearPredictedRating: predictedRating == null,
-            predictedAt: predictedRating == null ? null : DateTime.now(),
-            updatedAt: DateTime.now(),
-          )
-        : UserGame(
-            id: _uuid.v4(),
-            userId: _uid,
-            gameId: syncedGame.id,
-            game: syncedGame,
-            status: GameStatus.wantToPlay,
-            isManualStatus: true,
-            platform: platform,
-            predictedRating: predictedRating,
-            predictedAt: predictedRating == null ? null : DateTime.now(),
-            updatedAt: DateTime.now(),
-          );
-
-    final nextList = [...state.games];
-    if (existingIdx >= 0) {
-      nextList[existingIdx] = updatedItem;
-    } else {
-      nextList.insert(0, updatedItem);
-    }
-    state = state.copyWith(games: nextList);
-    await _persistCache();
-
-    final client = SupabaseService.instance.client;
-    if (client != null && _auth.isAuthenticated) {
-      await _upsertUserGameCloud(client, updatedItem);
     }
   }
 
@@ -502,13 +449,6 @@ class LibraryController extends StateNotifier<LibraryState> {
         : (tier ??
             (numericRating != null ? TierRank.fromRating(numericRating) : null));
 
-    final shouldLockPrediction = (previousGame?.predictedRatingLocked ?? false) ||
-        status == GameStatus.playing ||
-        status == GameStatus.replaying ||
-        status == GameStatus.completed ||
-        status == GameStatus.platinumed ||
-        status == GameStatus.dropped;
-
     final updatedItem = existingIdx >= 0
         ? state.games[existingIdx].copyWith(
             game: syncedGame,
@@ -522,7 +462,6 @@ class LibraryController extends StateNotifier<LibraryState> {
             clearTier: clearTier,
             playtimeMinutes: playtimeMinutes,
             notes: notes,
-            predictedRatingLocked: shouldLockPrediction,
             updatedAt: DateTime.now(),
           )
         : UserGame(
@@ -537,7 +476,6 @@ class LibraryController extends StateNotifier<LibraryState> {
             tier: effectiveTier,
             playtimeMinutes: playtimeMinutes,
             notes: notes ?? '',
-            predictedRatingLocked: shouldLockPrediction,
             updatedAt: DateTime.now(),
           );
 

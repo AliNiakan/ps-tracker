@@ -117,9 +117,6 @@ class UserGame extends Equatable {
     this.startedAt,
     this.completedAt,
     this.updatedAt,
-    this.predictedRating,
-    this.predictedRatingLocked = false,
-    this.predictedAt,
     this.dropReason,
     this.dropReasonNote,
     this.dropPromptDismissedAt,
@@ -151,33 +148,9 @@ class UserGame extends Equatable {
   final DateTime? startedAt;
   final DateTime? completedAt;
   final DateTime? updatedAt;
-  final double? predictedRating;
-  final bool predictedRatingLocked;
-  final DateTime? predictedAt;
   final String? dropReason;
   final String? dropReasonNote;
   final DateTime? dropPromptDismissedAt;
-
-  /// Prediction locks once play is detected or game is marked Playing/finished.
-  bool get isPredictionLocked =>
-      predictedRatingLocked ||
-      lastPlayedAt != null ||
-      trophyProgress > 0 ||
-      totalEarnedTrophies > 0 ||
-      status == GameStatus.playing ||
-      status == GameStatus.replaying ||
-      status == GameStatus.completed ||
-      status == GameStatus.platinumed ||
-      status == GameStatus.dropped;
-
-  /// Actual rating minus predicted rating (`+` = surprise, `-` = letdown).
-  double? get expectationDelta =>
-      (predictedRating != null && numericRating != null)
-          ? double.parse((numericRating! - predictedRating!).toStringAsFixed(1))
-          : null;
-
-  bool get isSurprise => expectationDelta != null && expectationDelta! > 0;
-  bool get isLetdown => expectationDelta != null && expectationDelta! < 0;
 
   DropReason? get parsedDropReason => DropReason.fromString(dropReason);
 
@@ -318,11 +291,6 @@ class UserGame extends Equatable {
       updatedAt: json['updated_at'] != null
           ? DateTime.tryParse(json['updated_at'].toString())
           : null,
-      predictedRating: (json['predicted_rating'] as num?)?.toDouble(),
-      predictedRatingLocked: json['predicted_rating_locked'] == true,
-      predictedAt: json['predicted_at'] != null
-          ? DateTime.tryParse(json['predicted_at'].toString())
-          : null,
       dropReason: json['drop_reason']?.toString(),
       dropReasonNote: json['drop_reason_note']?.toString(),
       dropPromptDismissedAt: json['drop_prompt_dismissed_at'] != null
@@ -356,9 +324,6 @@ class UserGame extends Equatable {
         'notes': notes,
         'started_at': startedAt?.toIso8601String().split('T').first,
         'completed_at': completedAt?.toIso8601String().split('T').first,
-        'predicted_rating': predictedRating,
-        'predicted_rating_locked': predictedRatingLocked,
-        'predicted_at': predictedAt?.toIso8601String(),
         'drop_reason': dropReason,
         'drop_reason_note': dropReasonNote,
         'drop_prompt_dismissed_at': dropPromptDismissedAt?.toIso8601String(),
@@ -393,10 +358,6 @@ class UserGame extends Equatable {
     DateTime? startedAt,
     DateTime? completedAt,
     DateTime? updatedAt,
-    double? predictedRating,
-    bool clearPredictedRating = false,
-    bool? predictedRatingLocked,
-    DateTime? predictedAt,
     String? dropReason,
     bool clearDropReason = false,
     String? dropReasonNote,
@@ -429,12 +390,6 @@ class UserGame extends Equatable {
       startedAt: startedAt ?? this.startedAt,
       completedAt: completedAt ?? this.completedAt,
       updatedAt: updatedAt ?? this.updatedAt,
-      predictedRating: clearPredictedRating
-          ? null
-          : (predictedRating ?? this.predictedRating),
-      predictedRatingLocked:
-          predictedRatingLocked ?? this.predictedRatingLocked,
-      predictedAt: predictedAt ?? this.predictedAt,
       dropReason: clearDropReason ? null : (dropReason ?? this.dropReason),
       dropReasonNote: clearDropReason
           ? null
@@ -457,8 +412,6 @@ class UserGame extends Equatable {
         trophyProgress,
         isPsnVerified,
         notes,
-        predictedRating,
-        predictedRatingLocked,
         dropReason,
         dropPromptDismissedAt,
       ];

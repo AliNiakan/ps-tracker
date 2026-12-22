@@ -122,8 +122,26 @@ class RawgEdgeUpcomingDataSource implements UpcomingGamesDataSource {
           },
           options: Options(headers: {'apikey': AppConfig.supabaseAnonKey}),
         );
+        final cachedRows = res.data?['cached_games'] as List<dynamic>?;
         final results = res.data?['results'] as List<dynamic>?;
         final source = res.data?['source']?.toString();
+
+        if (cachedRows != null && cachedRows.isNotEmpty) {
+          final synced = deduplicate(
+            cachedRows
+                .whereType<Map<String, dynamic>>()
+                .map(UpcomingGame.fromJson)
+                .toList(),
+          );
+          final byKey = <String, UpcomingGame>{
+            for (final g in cached) '${g.externalSource}::${g.externalId}': g,
+            for (final g in synced) '${g.externalSource}::${g.externalId}': g,
+          };
+          return UpcomingGamesResult(
+            games: byKey.values.toList(),
+            sourceLabel: 'RAWG (Edge Function)',
+          );
+        }
 
         if (results != null && results.isNotEmpty) {
           final live = deduplicate(

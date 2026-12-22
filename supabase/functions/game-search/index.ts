@@ -1,12 +1,40 @@
 // Supabase Edge Function: game-search
 // Server-side proxy for free RAWG API metadata so API keys stay off the client.
-// Supports `?mode=upcoming` to fetch real upcoming PlayStation releases.
+// Supports `?mode=upcoming` to fetch & cache real upcoming PlayStation releases into
+// `public.upcoming_games` (when SUPABASE_SERVICE_ROLE_KEY is available).
 // Deploy: supabase functions deploy game-search
+
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
+
+function normalizePsPlatform(name: string): string {
+  const lower = name.toLowerCase();
+  if (lower.includes("playstation 5") || lower === "ps5") return "PS5";
+  if (lower.includes("playstation 4") || lower === "ps4") return "PS4";
+  if (lower.includes("playstation 3") || lower === "ps3") return "PS3";
+  if (lower.includes("vita")) return "PS Vita";
+  if (lower.includes("psp")) return "PSP";
+  return name;
+}
+
+function extractPsPlatforms(item: Record<string, unknown>): string[] {
+  const raw = Array.isArray(item.platforms) ? item.platforms : [];
+  const out = new Set<string>();
+  for (const entry of raw) {
+    const name = String(
+      (entry as { platform?: { name?: string } })?.platform?.name ?? "",
+    );
+    const lower = name.toLowerCase();
+    if (lower.includes("playstation") || lower.startsWith("ps")) {
+      out.add(normalizePsPlatform(name));
+    }
+  }
+  return out.size > 0 ? Array.from(out) : ["PS5"];
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -18,7 +46,7 @@ Deno.serve(async (req) => {
     const url = new URL(req.url);
     const mode = url.searchParams.get("mode") ?? "search";
     const query = url.searchParams.get("q") ?? "";
-    const ordering = url.searchParams.get("ordering") ?? (mode === "upcoming" ? "-added" : "-added");
+    const ordering = url.searchParams.get("ordering") ?? "-added";
     const pageSize = url.searchParams.get("page_size") ?? (mode === "upcoming" ? "30" : "20");
 
     if (!rawgKey) {
@@ -62,9 +90,56 @@ Deno.serve(async (req) => {
       return true;
     });
 
+    // In upcoming mode, upsert real releases into upcoming_games so every game has a
+    // stable UUID for community Metascore predictions. Never overwrite actual_metascore.
+    let cachedRows: Record<string, unknown>[] = [];
+    if (mode === "upcoming" && deduped.length > 0) {
+      const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+      if (supabaseUrl && serviceKey) {
+        try {
+          const admin = createClient(supabaseUrl, serviceKey);
+          const nowIso = new Date().toISOString();
+          const payload = deduped.map((item: Record<string, unknown>) => {
+            const released = typeof item.released === "string" && item.released.length > 0
+              ? item.released
+              : null;
+            const isTba = item.tba === true || released === null;
+            return {
+              external_source: "rawg",
+              external_id: String(item.id),
+              title: String(item.name ?? "Untitled"),
+              cover_url: typeof item.background_image === "string" ? item.background_image : null,
+              backdrop_url: typeof item.background_image === "string" ? item.background_image : null,
+              release_date: released,
+              is_tba: isTba,
+              platforms: extractPsPlatforms(item),
+              synced_at: nowIso,
+              updated_at: nowIso,
+            };
+          });
+
+          const { data: upserted } = await admin
+            .from("upcoming_games")
+            .upsert(payload, {
+              onConflict: "external_source,external_id",
+              ignoreDuplicates: false,
+            })
+            .select();
+
+          if (Array.isArray(upserted)) {
+            cachedRows = upserted;
+          }
+        } catch {
+          // Migration 0010 may not be applied yet; still return raw RAWG results.
+        }
+      }
+    }
+
     return new Response(
       JSON.stringify({
         results: deduped,
+        cached_games: cachedRows,
         source: "rawg",
         mode,
       }),

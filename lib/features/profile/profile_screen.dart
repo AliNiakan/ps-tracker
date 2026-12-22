@@ -820,12 +820,6 @@ class ProfileScreen extends ConsumerWidget {
                         onTap: () => context.push('/wrapped'),
                       ),
                       _ProfileMenuRow(
-                        icon: Icons.balance_rounded,
-                        title: 'Expectation vs. Reality',
-                        subtitle: 'Predicted scores, surprises & letdowns',
-                        onTap: () => context.push('/expectations'),
-                      ),
-                      _ProfileMenuRow(
                         icon: Icons.pause_circle_outline_rounded,
                         title: 'Where Did You Drop It?',
                         subtitle: 'Review inactive games & common drop reasons',
