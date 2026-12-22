@@ -193,6 +193,10 @@ class _FakePredictionsRepo implements MetascorePredictionsRepository {
       Map.of(_mine);
 
   @override
+  Future<List<UserPredictionEntry>> fetchUserPredictions(String userId) async =>
+      const [];
+
+  @override
   Future<Map<String, CommunityGameSummary>> fetchCommunitySummaries() async =>
       const {
         '00000000-0000-0000-0000-000000000001':
