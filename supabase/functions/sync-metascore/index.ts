@@ -14,13 +14,38 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+const RAWG_PS_PLATFORM_IDS = new Set<number>([187, 18, 16, 15, 27, 19, 17]);
+
 function hasPlayStationPlatform(detail: Record<string, unknown>): boolean {
   const platforms = Array.isArray(detail.platforms) ? detail.platforms : [];
   return platforms.some((entry) => {
-    const name = String(
-      (entry as { platform?: { name?: string } })?.platform?.name ?? "",
-    ).toLowerCase();
-    return name.includes("playstation") || name.startsWith("ps");
+    const plat = (entry as { platform?: { id?: unknown; slug?: unknown; name?: unknown } })?.platform;
+    const numId = typeof plat?.id === "number" ? plat.id : Number(plat?.id);
+    if (Number.isFinite(numId) && RAWG_PS_PLATFORM_IDS.has(numId)) return true;
+    const norm = String(plat?.slug ?? plat?.name ?? "")
+      .trim()
+      .toLowerCase()
+      .replace(/[-_]+/g, " ");
+    return (
+      norm === "playstation 5" ||
+      norm === "ps5" ||
+      norm === "playstation 4" ||
+      norm === "ps4" ||
+      norm === "playstation 3" ||
+      norm === "ps3" ||
+      norm === "playstation 2" ||
+      norm === "ps2" ||
+      norm === "playstation" ||
+      norm === "playstation 1" ||
+      norm === "ps1" ||
+      norm === "psx" ||
+      norm === "psone" ||
+      norm === "ps vita" ||
+      norm === "psvita" ||
+      norm === "playstation vita" ||
+      norm === "psp" ||
+      norm === "playstation portable"
+    );
   });
 }
 

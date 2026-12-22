@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import '../core/config/app_config.dart';
+import '../core/utils/playstation_platform_filter.dart';
 import '../models/game.dart';
 
 enum DiscoverCategory {
@@ -52,7 +53,7 @@ class CompositeGameMetadataProvider implements GameMetadataProvider {
     }
 
     final live = await _tryRemoteRawg(query: trimmed, ordering: '-added');
-    if (live != null && live.isNotEmpty) {
+    if (live != null) {
       return MetadataSearchResult(
         games: live,
         sourceLabel: 'RAWG Metadata API',
@@ -61,6 +62,9 @@ class CompositeGameMetadataProvider implements GameMetadataProvider {
 
     final q = trimmed.toLowerCase();
     final filtered = _curatedPlayStationCatalog.where((g) {
+      if (!PlayStationPlatformFilter.hasPlayStationPlatform(g.platforms)) {
+        return false;
+      }
       return g.title.toLowerCase().contains(q) ||
           g.genres.any((genre) => genre.toLowerCase().contains(q)) ||
           (g.developer?.toLowerCase().contains(q) ?? false);
@@ -84,7 +88,7 @@ class CompositeGameMetadataProvider implements GameMetadataProvider {
     };
 
     final live = await _tryRemoteRawg(ordering: ordering);
-    if (live != null && live.isNotEmpty) {
+    if (live != null) {
       return MetadataSearchResult(
         games: live,
         sourceLabel: 'RAWG Metadata API',
@@ -98,7 +102,11 @@ class CompositeGameMetadataProvider implements GameMetadataProvider {
         ..sort((a, b) => (b.metacriticScore ?? 0).compareTo(a.metacriticScore ?? 0)),
       DiscoverCategory.hiddenGems => _curatedHiddenGems,
       DiscoverCategory.mostPlatinumed => _curatedMostPlatinumed,
-    };
+    }
+        .where(
+          (g) => PlayStationPlatformFilter.hasPlayStationPlatform(g.platforms),
+        )
+        .toList();
 
     return MetadataSearchResult(
       games: items,
@@ -125,8 +133,9 @@ class CompositeGameMetadataProvider implements GameMetadataProvider {
           }),
         );
         final results = res.data?['results'] as List<dynamic>?;
-        if (results != null && results.isNotEmpty) {
-          return results.map((e) => _parseRawgGame(e as Map<String, dynamic>)).toList();
+        final source = res.data?['source']?.toString();
+        if (results != null && source != 'unconfigured') {
+          return parseRawgGames(results);
         }
       }
 
@@ -135,15 +144,15 @@ class CompositeGameMetadataProvider implements GameMetadataProvider {
           'https://api.rawg.io/api/games',
           queryParameters: {
             'key': AppConfig.rawgApiKey,
-            'platforms': '187,18,16,19',
+            'platforms': PlayStationPlatformFilter.rawgPlatformsQueryParam,
             'ordering': ordering,
             'page_size': '20',
             if (query != null && query.isNotEmpty) 'search': query,
           },
         );
         final results = res.data?['results'] as List<dynamic>?;
-        if (results != null && results.isNotEmpty) {
-          return results.map((e) => _parseRawgGame(e as Map<String, dynamic>)).toList();
+        if (results != null) {
+          return parseRawgGames(results);
         }
       }
     } catch (_) {
@@ -152,19 +161,28 @@ class CompositeGameMetadataProvider implements GameMetadataProvider {
     return null;
   }
 
-  Game _parseRawgGame(Map<String, dynamic> raw) {
-    final platformsRaw = raw['platforms'] as List<dynamic>? ?? const [];
-    final platforms = platformsRaw
-        .map((p) => (p as Map<String, dynamic>)['platform']?['name']?.toString())
-        .whereType<String>()
-        .where((name) => name.toLowerCase().contains('playstation') || name.startsWith('PS'))
-        .map((name) => name
-            .replaceAll('PlayStation 5', 'PS5')
-            .replaceAll('PlayStation 4', 'PS4')
-            .replaceAll('PlayStation 3', 'PS3')
-            .replaceAll('PS Vita', 'PS Vita'))
-        .toSet()
-        .toList();
+  /// Parses RAWG results and strictly excludes any title without a verified
+  /// PlayStation platform (PS5, PS4, PS3, PS2, PS1, PS Vita, PSP).
+  static List<Game> parseRawgGames(List<dynamic> results) {
+    final out = <Game>[];
+    final seen = <String>{};
+    for (final entry in results) {
+      if (entry is! Map<String, dynamic>) continue;
+      final game = parseRawgGame(entry);
+      if (game == null) continue;
+      final key = game.externalId ?? game.id;
+      if (seen.contains(key)) continue;
+      seen.add(key);
+      out.add(game);
+    }
+    return out;
+  }
+
+  /// Returns `null` if the RAWG item has missing, unknown, or non-PlayStation
+  /// platform metadata. Never defaults to PS5/PS4.
+  static Game? parseRawgGame(Map<String, dynamic> raw) {
+    final platforms = PlayStationPlatformFilter.extractFromRawg(raw['platforms']);
+    if (platforms.isEmpty) return null;
 
     final genresRaw = raw['genres'] as List<dynamic>? ?? const [];
     final genres = genresRaw
@@ -181,7 +199,7 @@ class CompositeGameMetadataProvider implements GameMetadataProvider {
       releaseDate: raw['released'] != null
           ? DateTime.tryParse(raw['released'].toString())
           : null,
-      platforms: platforms.isEmpty ? const ['PS5', 'PS4'] : platforms,
+      platforms: platforms,
       genres: genres,
       source: 'rawg',
       externalId: raw['id']?.toString(),

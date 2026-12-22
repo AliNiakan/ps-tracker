@@ -11,29 +11,62 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-function normalizePsPlatform(name: string): string {
-  const lower = name.toLowerCase();
-  if (lower.includes("playstation 5") || lower === "ps5") return "PS5";
-  if (lower.includes("playstation 4") || lower === "ps4") return "PS4";
-  if (lower.includes("playstation 3") || lower === "ps3") return "PS3";
-  if (lower.includes("vita")) return "PS Vita";
-  if (lower.includes("psp")) return "PSP";
-  return name;
+const RAWG_PS_PLATFORM_IDS: Record<number, string> = {
+  187: "PS5",
+  18: "PS4",
+  16: "PS3",
+  15: "PS2",
+  27: "PS1",
+  19: "PS Vita",
+  17: "PSP",
+};
+
+const PS_DISPLAY_ORDER = ["PS5", "PS4", "PS3", "PS2", "PS1", "PS Vita", "PSP"];
+
+function mapPsPlatform(id: unknown, slug: unknown, name: unknown): string | null {
+  const numId = typeof id === "number" ? id : Number(id);
+  if (Number.isFinite(numId) && numId in RAWG_PS_PLATFORM_IDS) {
+    return RAWG_PS_PLATFORM_IDS[numId];
+  }
+
+  const candidates = [slug, name]
+    .filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+    .map((v) => v.trim().toLowerCase().replace(/[-_]+/g, " "));
+
+  for (const norm of candidates) {
+    if (norm === "playstation 5" || norm === "ps5") return "PS5";
+    if (norm === "playstation 4" || norm === "ps4") return "PS4";
+    if (norm === "playstation 3" || norm === "ps3") return "PS3";
+    if (norm === "playstation 2" || norm === "ps2") return "PS2";
+    if (
+      norm === "playstation" ||
+      norm === "playstation 1" ||
+      norm === "ps1" ||
+      norm === "psx" ||
+      norm === "psone"
+    ) {
+      return "PS1";
+    }
+    if (norm === "ps vita" || norm === "psvita" || norm === "playstation vita") {
+      return "PS Vita";
+    }
+    if (norm === "psp" || norm === "playstation portable") return "PSP";
+  }
+
+  return null;
 }
 
+// Returns strictly verified PlayStation platforms, or [] if none / unknown.
+// Never defaults to ["PS5"].
 function extractPsPlatforms(item: Record<string, unknown>): string[] {
   const raw = Array.isArray(item.platforms) ? item.platforms : [];
   const out = new Set<string>();
   for (const entry of raw) {
-    const name = String(
-      (entry as { platform?: { name?: string } })?.platform?.name ?? "",
-    );
-    const lower = name.toLowerCase();
-    if (lower.includes("playstation") || lower.startsWith("ps")) {
-      out.add(normalizePsPlatform(name));
-    }
+    const plat = (entry as { platform?: { id?: unknown; slug?: unknown; name?: unknown } })?.platform;
+    const mapped = mapPsPlatform(plat?.id, plat?.slug, plat?.name);
+    if (mapped) out.add(mapped);
   }
-  return out.size > 0 ? Array.from(out) : ["PS5"];
+  return PS_DISPLAY_ORDER.filter((label) => out.has(label));
 }
 
 Deno.serve(async (req) => {
@@ -60,10 +93,11 @@ Deno.serve(async (req) => {
       );
     }
 
-    // PlayStation platforms on RAWG: 187 (PS5), 18 (PS4), 16 (PS3), 19 (PS Vita)
+    // PlayStation platforms on RAWG: 187 (PS5), 18 (PS4), 16 (PS3), 15 (PS2),
+    // 27 (PS1), 19 (PS Vita), 17 (PSP).
     const rawgUrl = new URL("https://api.rawg.io/api/games");
     rawgUrl.searchParams.set("key", rawgKey);
-    rawgUrl.searchParams.set("platforms", "187,18,16,19");
+    rawgUrl.searchParams.set("platforms", "187,18,16,15,27,19,17");
     rawgUrl.searchParams.set("page_size", pageSize);
     rawgUrl.searchParams.set("ordering", ordering);
 
@@ -81,11 +115,13 @@ Deno.serve(async (req) => {
     const data = await res.json();
     const rawResults = Array.isArray(data.results) ? data.results : [];
 
-    // Deduplicate by stable external ID
+    // Deduplicate by stable external ID AND strictly drop any title without a
+    // verified PlayStation platform (prevents PC/Xbox/Nintendo-only leaks).
     const seen = new Set<string>();
     const deduped = rawResults.filter((item: Record<string, unknown>) => {
       const id = String(item?.id ?? "");
       if (!id || seen.has(id)) return false;
+      if (extractPsPlatforms(item).length === 0) return false;
       seen.add(id);
       return true;
     });

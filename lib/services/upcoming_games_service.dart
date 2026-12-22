@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import '../core/config/app_config.dart';
+import '../core/utils/playstation_platform_filter.dart';
 import '../models/upcoming_game.dart';
 import 'supabase_service.dart';
 
@@ -47,18 +48,9 @@ class RawgEdgeUpcomingDataSource implements UpcomingGamesDataSource {
     return out;
   }
 
-  static UpcomingGame parseRawgItem(Map<String, dynamic> raw) {
-    final platformsRaw = raw['platforms'] as List<dynamic>? ?? const [];
-    final platforms = platformsRaw
-        .map((p) => (p as Map<String, dynamic>)['platform']?['name']?.toString())
-        .whereType<String>()
-        .where((name) {
-          final lower = name.toLowerCase();
-          return lower.contains('playstation') || lower.startsWith('ps');
-        })
-        .map(_normalizePlatform)
-        .toSet()
-        .toList();
+  static UpcomingGame? parseRawgItem(Map<String, dynamic> raw) {
+    final platforms = PlayStationPlatformFilter.extractFromRawg(raw['platforms']);
+    if (platforms.isEmpty) return null;
 
     final releasedStr = raw['released']?.toString();
     final releaseDate =
@@ -76,19 +68,9 @@ class RawgEdgeUpcomingDataSource implements UpcomingGamesDataSource {
       backdropUrl: raw['background_image']?.toString(),
       releaseDate: releaseDate,
       isTba: isTba,
-      platforms: platforms.isEmpty ? const ['PS5'] : platforms,
+      platforms: platforms,
       predictionStatus: PredictionStatus.open,
     );
-  }
-
-  static String _normalizePlatform(String name) {
-    final lower = name.toLowerCase();
-    if (lower.contains('playstation 5') || lower == 'ps5') return 'PS5';
-    if (lower.contains('playstation 4') || lower == 'ps4') return 'PS4';
-    if (lower.contains('playstation 3') || lower == 'ps3') return 'PS3';
-    if (lower.contains('vita')) return 'PS Vita';
-    if (lower.contains('psp')) return 'PSP';
-    return name;
   }
 
   @override
@@ -105,6 +87,11 @@ class RawgEdgeUpcomingDataSource implements UpcomingGamesDataSource {
         cached = (rows as List<dynamic>)
             .whereType<Map<String, dynamic>>()
             .map(UpcomingGame.fromJson)
+            .where(
+              (g) => PlayStationPlatformFilter.hasPlayStationPlatform(
+                g.platforms,
+              ),
+            )
             .toList();
       } catch (_) {
         // Table may not exist yet if migration 0010 has not been executed.
@@ -131,6 +118,11 @@ class RawgEdgeUpcomingDataSource implements UpcomingGamesDataSource {
             cachedRows
                 .whereType<Map<String, dynamic>>()
                 .map(UpcomingGame.fromJson)
+                .where(
+                  (g) => PlayStationPlatformFilter.hasPlayStationPlatform(
+                    g.platforms,
+                  ),
+                )
                 .toList(),
           );
           final byKey = <String, UpcomingGame>{
@@ -148,6 +140,7 @@ class RawgEdgeUpcomingDataSource implements UpcomingGamesDataSource {
             results
                 .whereType<Map<String, dynamic>>()
                 .map(parseRawgItem)
+                .whereType<UpcomingGame>()
                 .toList(),
           );
           final byKey = <String, UpcomingGame>{
