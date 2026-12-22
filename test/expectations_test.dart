@@ -104,7 +104,7 @@ void main() {
           ],
           child: MaterialApp(
             theme: AppTheme.darkTheme(),
-            home: const ExpectationsScreen(),
+            home: ExpectationsScreen(key: ValueKey('exp_${size.width}')),
           ),
         ),
       );
