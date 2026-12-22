@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide AuthState;
 import '../features/auth/auth_controller.dart';
+import '../models/compatibility.dart';
 import '../models/game.dart';
 import '../models/lists.dart';
 import '../models/profile.dart';
@@ -546,6 +547,96 @@ class SocialController extends StateNotifier<SocialState> {
         friendsCount: friendRatings.length,
       );
     }).toList();
+  }
+
+  /// Computes taste compatibility strictly for App Friends (not PSN friends),
+  /// enforcing server-side privacy via `get_friend_compatibility` RPC with an
+  /// RLS-checked fallback if migration 0009 has not yet been applied.
+  Future<TasteCompatibilityResult> fetchFriendCompatibility({
+    required String friendId,
+    required List<UserGame> myLibrary,
+  }) async {
+    final client = SupabaseService.instance.client;
+    if (client == null || !_auth.isAuthenticated) {
+      return const TasteCompatibilityResult(
+        allowed: false,
+        blockedReason: 'Sign in with Supabase to compare taste with friends.',
+      );
+    }
+
+    final isAppFriend = state.friends.any((f) => f.id == friendId);
+    if (!isAppFriend) {
+      return const TasteCompatibilityResult(
+        allowed: false,
+        blockedReason: 'Taste compatibility is available for App Friends only.',
+      );
+    }
+
+    try {
+      final res = await client.rpc(
+        'get_friend_compatibility',
+        params: {'target_friend_id': friendId},
+      );
+      if (res is Map<String, dynamic>) {
+        final allowed = res['allowed'] == true;
+        final sharedRaw = (res['shared_games'] as List<dynamic>?) ?? const [];
+        final recsRaw = (res['recommendations'] as List<dynamic>?) ?? const [];
+        return TasteCompatibilityResult(
+          allowed: allowed,
+          blockedReason: res['reason']?.toString(),
+          sharedGames: sharedRaw
+              .whereType<Map<String, dynamic>>()
+              .map(SharedRatedGame.fromJson)
+              .toList(),
+          recommendations: recsRaw
+              .whereType<Map<String, dynamic>>()
+              .map(FriendRecommendation.fromJson)
+              .toList(),
+        );
+      }
+    } catch (_) {
+      // Fallback using existing RLS-enforced tables if RPC 0009 is not deployed.
+    }
+
+    final bundle = await fetchUserProfileBundle(friendId);
+    if (!bundle.canViewLibrary || !bundle.canViewStats) {
+      return const TasteCompatibilityResult(
+        allowed: false,
+        blockedReason: 'This friend keeps their library or stats private.',
+      );
+    }
+
+    final myById = {for (final ug in myLibrary) ug.gameId: ug};
+    final shared = <SharedRatedGame>[];
+    final recs = <FriendRecommendation>[];
+
+    for (final fg in bundle.games) {
+      if (fg.numericRating == null) continue;
+      final mine = myById[fg.gameId];
+      if (mine == null) {
+        recs.add(FriendRecommendation(
+          gameId: fg.gameId,
+          title: fg.game.title,
+          coverUrl: fg.game.coverUrl,
+          friendRating: fg.numericRating!,
+        ));
+      } else if (mine.numericRating != null) {
+        shared.add(SharedRatedGame(
+          gameId: fg.gameId,
+          title: fg.game.title,
+          coverUrl: fg.game.coverUrl,
+          myRating: mine.numericRating!,
+          friendRating: fg.numericRating!,
+        ));
+      }
+    }
+
+    recs.sort((a, b) => b.friendRating.compareTo(a.friendRating));
+    return TasteCompatibilityResult(
+      allowed: true,
+      sharedGames: shared,
+      recommendations: recs.take(10).toList(),
+    );
   }
 
   /// Fetch another user's public profile bundle (enforced by Supabase RLS).
