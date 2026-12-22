@@ -488,8 +488,8 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byType(GotyVerticalStrip), findsNothing);
-    expect(find.text("'26"), findsOneWidget);
-    expect(find.text("'25"), findsOneWidget);
+    expect(find.text("'26"), findsNothing);
+    expect(find.text("'25"), findsNothing);
     await tester.binding.setSurfaceSize(null);
   });
 
