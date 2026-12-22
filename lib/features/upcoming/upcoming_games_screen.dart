@@ -1011,20 +1011,25 @@ class _ResultsComparisonCard extends StatelessWidget {
             children: [
               const Icon(Icons.verified_outlined, size: 16, color: AppColors.success),
               const SizedBox(width: 6),
-              const Text(
-                'Verified Metascore Results',
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
+              const Expanded(
+                child: Text(
+                  'Verified Metascore Results',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
               ),
-              const Spacer(),
-              if (scoreSource != null)
+              if (scoreSource != null) ...[
+                const SizedBox(width: 8),
                 Text(
                   scoreSource == 'rawg_metacritic' ? 'via RAWG' : scoreSource!,
                   style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
                 ),
+              ],
             ],
           ),
           const SizedBox(height: 10),
@@ -1127,15 +1132,19 @@ class _CommunityDistributionCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Text(
-                'Community Predictions',
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
+              const Expanded(
+                child: Text(
+                  'Community Predictions',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               Text(
                 '${stats.count} total',
                 style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted),

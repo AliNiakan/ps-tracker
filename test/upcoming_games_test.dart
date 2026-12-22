@@ -142,8 +142,9 @@ void main() {
       expect(find.text('TBA PS5 Title'), findsOneWidget);
       expect(find.text('Metascore 91'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('TBA'));
-      await tester.tap(find.text('TBA'));
+      final tbaChip = find.widgetWithText(ChoiceChip, 'TBA');
+      await tester.ensureVisible(tbaChip);
+      await tester.tap(tbaChip);
       await tester.pumpAndSettle();
       expect(find.text('TBA PS5 Title'), findsOneWidget);
       expect(find.text('Announced PS5 Title'), findsNothing);
