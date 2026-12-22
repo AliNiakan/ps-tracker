@@ -579,6 +579,7 @@ class _PredictionSheet extends StatefulWidget {
 
 class _PredictionSheetState extends State<_PredictionSheet> {
   late int _score;
+  MetascorePrediction? _savedPrediction;
   bool _saving = false;
   bool _loadingStats = true;
   String? _error;
@@ -588,7 +589,8 @@ class _PredictionSheetState extends State<_PredictionSheet> {
   @override
   void initState() {
     super.initState();
-    _score = widget.initialPrediction?.predictedScore ?? 80;
+    _savedPrediction = widget.initialPrediction;
+    _score = _savedPrediction?.predictedScore ?? 80;
     _loadDetails();
   }
 
@@ -625,7 +627,10 @@ class _PredictionSheetState extends State<_PredictionSheet> {
       widget.onSaved(pred);
       await _loadDetails();
       if (!mounted) return;
-      setState(() => _saving = false);
+      setState(() {
+        _savedPrediction = pred;
+        _saving = false;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Prediction saved: $_score / 100'),
@@ -665,8 +670,8 @@ class _PredictionSheetState extends State<_PredictionSheet> {
     final game = widget.game;
     final actual = game.actualMetascore;
     final isLocked =
-        !game.arePredictionsOpen || (widget.initialPrediction?.isLocked ?? false);
-    final userError = widget.initialPrediction?.errorAgainst(actual);
+        !game.arePredictionsOpen || (_savedPrediction?.isLocked ?? false);
+    final userError = _savedPrediction?.errorAgainst(actual);
     final scoreColor = _UpcomingGamesScreenState._scoreColor(_score);
 
     return SafeArea(
@@ -748,7 +753,7 @@ class _PredictionSheetState extends State<_PredictionSheet> {
               if (actual != null) ...[
                 _ResultsComparisonCard(
                   actual: actual,
-                  userPrediction: widget.initialPrediction?.predictedScore,
+                  userPrediction: _savedPrediction?.predictedScore,
                   userError: userError,
                   stats: _stats,
                   scoreSource: game.scoreSource,
@@ -892,13 +897,13 @@ class _PredictionSheetState extends State<_PredictionSheet> {
                                       ),
                                     )
                                   : Text(
-                                      widget.initialPrediction != null
+                                      _savedPrediction != null
                                           ? 'Update Prediction'
                                           : 'Submit Prediction',
                                     ),
                             ),
                           ),
-                          if (widget.initialPrediction != null) ...[
+                          if (_savedPrediction != null) ...[
                             const SizedBox(width: 8),
                             IconButton(
                               tooltip: 'Remove prediction',
