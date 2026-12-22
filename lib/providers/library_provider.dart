@@ -662,6 +662,39 @@ class LibraryController extends StateNotifier<LibraryState> {
     }
   }
 
+  /// Updates only within-tier ordering (`rank_position`) from a Game Duel result.
+  /// Never modifies numeric ratings, tiers, or statuses.
+  Future<void> applyDuelWinnerOrder({
+    required TierRank tier,
+    required Map<String, int> nextOrder,
+  }) async {
+    state = state.copyWith(tierOrder: nextOrder);
+    await _persistCache();
+
+    final client = SupabaseService.instance.client;
+    if (client != null && _auth.isAuthenticated) {
+      try {
+        final tierGames = state.gamesForTier(tier);
+        for (var i = 0; i < tierGames.length; i++) {
+          final gid = tierGames[i].gameId;
+          await client.from('game_rankings').upsert(
+            {
+              'user_id': _uid,
+              'game_id': gid,
+              'tier': tier.value,
+              'rank_position': nextOrder[gid] ?? i,
+            },
+            onConflict: 'user_id,game_id',
+          );
+        }
+      } catch (e) {
+        state = state.copyWith(
+          errorMessage: 'Order saved locally, cloud sync failed: $e',
+        );
+      }
+    }
+  }
+
   Future<void> saveReview({
     required Game game,
     required String title,

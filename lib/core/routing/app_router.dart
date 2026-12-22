@@ -7,6 +7,7 @@ import '../../features/auth/auth_screen.dart';
 import '../../features/discover/discover_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/library/game_detail_screen.dart';
+import '../../features/library/game_duels_screen.dart';
 import '../../features/library/library_screen.dart';
 import '../../features/library/public_tier_list_screen.dart';
 import '../../features/library/tier_list_screen.dart';
@@ -123,6 +124,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/tier-list',
         builder: (context, state) => const TierListScreen(),
+      ),
+      GoRoute(
+        path: '/duels',
+        builder: (context, state) => const GameDuelsScreen(),
       ),
       GoRoute(
         path: '/shared-tier-list/:token',

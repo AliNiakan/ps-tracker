@@ -175,6 +175,11 @@ class _TierListScreenState extends ConsumerState<TierListScreen> {
       appBar: AppBar(
         title: const Text('Rankings'),
         actions: [
+          TextButton.icon(
+            onPressed: () => context.push('/duels'),
+            icon: const Icon(Icons.compare_arrows_rounded, size: 17),
+            label: const Text('Duels'),
+          ),
           IconButton(
             tooltip: 'Share public link',
             onPressed: _openShareLinkSheet,
