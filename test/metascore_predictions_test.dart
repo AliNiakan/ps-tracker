@@ -117,7 +117,6 @@ void main() {
       scoreSource: 'rawg_metacritic',
     );
 
-    final repo = _FakePredictionsRepo();
     final source = _FakeUpcomingSource(
       const UpcomingGamesResult(
         sourceLabel: 'Test RAWG',
@@ -126,6 +125,7 @@ void main() {
     );
 
     for (final size in [const Size(412, 892), const Size(1280, 900)]) {
+      final repo = _FakePredictionsRepo();
       await tester.binding.setSurfaceSize(size);
       await tester.pumpWidget(
         MaterialApp(
