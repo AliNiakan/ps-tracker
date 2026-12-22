@@ -342,8 +342,8 @@ void main() {
       expect(sufficient.isSignificantDisagreement, isTrue);
     });
 
-    test('UserGame.trophyBorderTier and isNearCompletion follow trophy rules', () {
-      const platWithDlcRemaining = UserGame(
+    test('UserGame.trophyBorderTier follows personal quality tier and isNearCompletion follows trophy rules', () {
+      const goatGame = UserGame(
         id: 'p1',
         userId: 'u1',
         gameId: 'g1',
@@ -351,12 +351,13 @@ void main() {
         earnedPlatinum: 1,
         earnedGold: 2,
         trophyProgress: 84,
+        tier: TierRank.goat,
         isPsnVerified: true,
       );
-      expect(platWithDlcRemaining.trophyBorderTier, TrophyBorderTier.platinum);
-      expect(platWithDlcRemaining.isNearCompletion, isFalse);
+      expect(goatGame.trophyBorderTier, TrophyBorderTier.platinum);
+      expect(goatGame.isNearCompletion, isFalse);
 
-      const goldOnly = UserGame(
+      const sTierGame = UserGame(
         id: 'p2',
         userId: 'u1',
         gameId: 'g2',
@@ -364,29 +365,32 @@ void main() {
         earnedGold: 3,
         earnedSilver: 5,
         trophyProgress: 80,
+        tier: TierRank.s,
         isPsnVerified: true,
       );
-      expect(goldOnly.trophyBorderTier, TrophyBorderTier.gold);
-      expect(goldOnly.isNearCompletion, isTrue);
+      expect(sTierGame.trophyBorderTier, TrophyBorderTier.gold);
+      expect(sTierGame.isNearCompletion, isTrue);
 
-      const silverOnly = UserGame(
+      const aTierGame = UserGame(
         id: 'p3',
         userId: 'u1',
         gameId: 'g3',
         game: Game(id: 'g3', title: 'Celeste'),
         earnedSilver: 2,
         trophyProgress: 40,
+        tier: TierRank.a,
       );
-      expect(silverOnly.trophyBorderTier, TrophyBorderTier.silver);
+      expect(aTierGame.trophyBorderTier, TrophyBorderTier.silver);
 
-      const bronzeOnly = UserGame(
+      const unratedOrLow = UserGame(
         id: 'p4',
         userId: 'u1',
         gameId: 'g4',
         game: Game(id: 'g4', title: 'Stray'),
-        earnedBronze: 6,
+        earnedPlatinum: 1,
+        tier: TierRank.b,
       );
-      expect(bronzeOnly.trophyBorderTier, TrophyBorderTier.none);
+      expect(unratedOrLow.trophyBorderTier, TrophyBorderTier.none);
     });
 
     test('Tier List directional ordering puts higher->lower at top and lower->higher at bottom', () {

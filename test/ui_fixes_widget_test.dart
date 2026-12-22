@@ -56,7 +56,11 @@ void main() {
                   bottom: 8,
                   left: 8,
                   child: RatingBadge(rating: 9.5, compact: true)),
-              Positioned(bottom: 8, right: 8, child: RatingBadge(rating: 10.0)),
+              Positioned(
+                bottom: 8,
+                right: 8,
+                child: RatingBadge(rating: 10.0, showLabel: true),
+              ),
             ],
           ),
         ),
