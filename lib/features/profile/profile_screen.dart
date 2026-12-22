@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
+import '../../core/widgets/game_card.dart';
 import '../../core/widgets/game_cover_image.dart';
 import '../../core/widgets/platinum_rank.dart';
 import '../../core/widgets/ps_avatar.dart';
@@ -20,12 +21,13 @@ import '../auth/auth_controller.dart';
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
-  Color _tierColor(TierRank tier) => switch (tier.canonical) {
-        TierRank.goat => AppColors.platinumHighlight,
-        TierRank.s => AppColors.gold,
-        TierRank.a => AppColors.rankSilver,
-        TierRank.b => AppColors.rankBronze,
-        _ => AppColors.rankCopper,
+  Color _tierColor(TierRank tier) => switch (tier) {
+        TierRank.goat => AppColors.tierGoat,
+        TierRank.s => AppColors.tierS,
+        TierRank.a => AppColors.tierA,
+        TierRank.b => AppColors.tierB,
+        TierRank.c => AppColors.tierC,
+        TierRank.d => AppColors.tierD,
       };
 
   @override
@@ -74,11 +76,6 @@ class ProfileScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('My Profile'),
         actions: [
-          IconButton(
-            tooltip: 'Edit Profile',
-            onPressed: () => context.push('/edit-profile'),
-            icon: const Icon(Icons.edit_outlined, size: 20),
-          ),
           IconButton(
             tooltip: 'Privacy Settings',
             onPressed: () => context.push('/privacy-settings'),
@@ -406,16 +403,20 @@ class ProfileScreen extends ConsumerWidget {
                   PlatinumCollectionFrame(
                     platinumCount: platDisplay,
                     child: SizedBox(
-                      height: 184,
+                      height: 236,
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
                         itemCount: platinumGames.take(12).length,
                         separatorBuilder: (_, __) => const SizedBox(width: 12),
                         itemBuilder: (context, idx) {
                           final ug = platinumGames[idx];
-                          return _ProfilePosterCard(
-                            ug: ug,
+                          return GameCard(
+                            userGame: ug,
+                            width: 140,
+                            showProgress: false,
                             gotyYears: libraryState.gotyYearsFor(ug.gameId),
+                            onTap: () =>
+                                context.push('/game/${ug.gameId}', extra: ug),
                           );
                         },
                       ),
@@ -493,16 +494,20 @@ class ProfileScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   SizedBox(
-                    height: 184,
+                    height: 236,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       itemCount: topRatedGames.take(10).length,
                       separatorBuilder: (_, __) => const SizedBox(width: 12),
                       itemBuilder: (context, idx) {
                         final ug = topRatedGames[idx];
-                        return _ProfilePosterCard(
-                          ug: ug,
+                        return GameCard(
+                          userGame: ug,
+                          width: 140,
+                          showProgress: false,
                           gotyYears: libraryState.gotyYearsFor(ug.gameId),
+                          onTap: () =>
+                              context.push('/game/${ug.gameId}', extra: ug),
                         );
                       },
                     ),
@@ -559,7 +564,14 @@ class ProfileScreen extends ConsumerWidget {
                                 Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    TierRankIcon(tier: t, size: 16),
+                                    Container(
+                                      width: 8,
+                                      height: 8,
+                                      decoration: BoxDecoration(
+                                        color: _tierColor(t),
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
                                     const SizedBox(width: 5),
                                     Text(
                                       '${t.displayName}: ${tierCounts[t]}',
@@ -949,65 +961,6 @@ class _ProfileSectionHeader extends StatelessWidget {
             ),
           ),
       ],
-    );
-  }
-}
-
-class _ProfilePosterCard extends StatelessWidget {
-  const _ProfilePosterCard({
-    required this.ug,
-    this.gotyYears = const [],
-  });
-
-  final UserGame ug;
-  final List<int> gotyYears;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 112,
-      child: InkWell(
-        onTap: () => context.push('/game/${ug.gameId}', extra: ug),
-        borderRadius: BorderRadius.circular(6),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: GameCoverImage(
-                      title: ug.game.title,
-                      coverUrl: ug.game.coverUrl,
-                      fit: BoxFit.contain,
-                      borderRadius: 6,
-                      trophyBorder: ug.trophyBorderTier,
-                      isGoty: gotyYears.isNotEmpty,
-                      gotyYears: gotyYears,
-                    ),
-                  ),
-                  if (ug.numericRating != null)
-                    Positioned(
-                      top: 5,
-                      right: 5,
-                      child: RatingBadge(
-                        rating: ug.numericRating!,
-                        compact: true,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 5),
-            Text(
-              ug.game.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

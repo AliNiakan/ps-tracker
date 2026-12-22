@@ -1,19 +1,13 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
-import '../../core/utils/trailer_launcher.dart';
 import '../../core/utils/validators.dart';
-import '../../core/widgets/game_cover_image.dart';
-import '../../core/widgets/ps_badge.dart';
-import '../../core/widgets/ps_card.dart';
+import '../../core/widgets/game_card.dart';
 import '../../core/widgets/ps_empty_state.dart';
 import '../../core/widgets/ps_skeleton.dart';
-import '../../core/widgets/rating_display.dart';
-import '../../core/widgets/trophy_icon.dart';
 import '../../models/game.dart';
 import '../../models/user_game.dart';
 import '../../providers/library_provider.dart';
@@ -86,34 +80,6 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         filtered.sort((a, b) => b.trophyProgress.compareTo(a.trophyProgress));
     }
     return filtered;
-  }
-
-  UserGame? _pickFeatured(List<UserGame> allGames) {
-    if (allGames.isEmpty) return null;
-    final sorted = [...allGames]..sort((a, b) {
-        final da = a.lastPlayedAt ?? a.updatedAt ?? DateTime(1990);
-        final db = b.lastPlayedAt ?? b.updatedAt ?? DateTime(1990);
-        return db.compareTo(da);
-      });
-    return sorted.firstWhere(
-      (g) => g.isCurrentlyPlaying && (g.game.coverUrl?.isNotEmpty ?? false),
-      orElse: () => sorted.firstWhere(
-        (g) => g.game.coverUrl?.isNotEmpty ?? false,
-        orElse: () => sorted.first,
-      ),
-    );
-  }
-
-  List<UserGame> _recentShelf(List<UserGame> allGames, String? excludeId) {
-    final sorted = [...allGames]..sort((a, b) {
-        final da = a.lastPlayedAt ?? a.updatedAt ?? DateTime(1990);
-        final db = b.lastPlayedAt ?? b.updatedAt ?? DateTime(1990);
-        return db.compareTo(da);
-      });
-    return sorted
-        .where((g) => g.gameId != excludeId)
-        .take(10)
-        .toList();
   }
 
   Future<void> _showAddGameDialog() async {
@@ -228,12 +194,6 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     final libraryState = ref.watch(libraryProvider);
     final allGames = libraryState.games;
     final items = _applyFilters(allGames);
-    final isSearching = _searchCtrl.text.trim().isNotEmpty;
-    final showHero =
-        !isSearching && _statusFilter == null && _platformFilter == null;
-    final featured = showHero ? _pickFeatured(allGames) : null;
-    final recentShelf =
-        showHero ? _recentShelf(allGames, featured?.gameId) : const <UserGame>[];
     final screenWidth = MediaQuery.sizeOf(context).width;
     final horizontalPad = screenWidth > AppSpacing.maxContentWidth
         ? (screenWidth - AppSpacing.maxContentWidth) / 2 + AppSpacing.md
@@ -249,7 +209,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             label: const Text('Rankings'),
           ),
           IconButton(
-            tooltip: 'Add Game Manually',
+            tooltip: 'Add Game',
             onPressed: _showAddGameDialog,
             icon: const Icon(Icons.add_rounded),
           ),
@@ -259,76 +219,6 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       body: CustomScrollView(
         cacheExtent: 600,
         slivers: [
-          // 1. Featured Gaming Hero
-          if (featured != null)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  horizontalPad,
-                  AppSpacing.xs,
-                  horizontalPad,
-                  AppSpacing.md,
-                ),
-                child: _FeaturedGameHero(
-                  ug: featured,
-                  gotyYears: libraryState.gotyYearsFor(featured.gameId),
-                ),
-              ),
-            ),
-
-          // 2. Recently Played Horizontal Shelf
-          if (recentShelf.isNotEmpty) ...[
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  horizontalPad,
-                  0,
-                  horizontalPad,
-                  AppSpacing.xs,
-                ),
-                child: Row(
-                  children: [
-                    Text(
-                      'RECENTLY PLAYED',
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                            letterSpacing: 1.0,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textSecondary,
-                          ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      '${allGames.length} total',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: SizedBox(
-                height: 174,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: EdgeInsets.symmetric(horizontal: horizontalPad),
-                  itemCount: recentShelf.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 10),
-                  itemBuilder: (context, index) {
-                    final ug = recentShelf[index];
-                    return RepaintBoundary(
-                      child: _RecentShelfCard(
-                        ug: ug,
-                        gotyYears: libraryState.gotyYearsFor(ug.gameId),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
-            const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.md)),
-          ],
-
-          // 3. Collection Search & Filter Bar
           SliverToBoxAdapter(
             child: Container(
               padding: EdgeInsets.fromLTRB(
@@ -338,10 +228,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 AppSpacing.sm,
               ),
               decoration: const BoxDecoration(
-                border: Border(
-                  top: BorderSide(color: AppColors.border),
-                  bottom: BorderSide(color: AppColors.border),
-                ),
+                border: Border(bottom: BorderSide(color: AppColors.border)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -534,8 +421,6 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
               ),
             ),
           ),
-
-          // 4. Lazy Collection Grid / States
           if (libraryState.isLoading && allGames.isEmpty)
             SliverToBoxAdapter(
               child: Padding(
@@ -582,323 +467,30 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 horizontalPad,
                 AppSpacing.md,
                 horizontalPad,
-                AppSpacing.xxl + 56,
+                AppSpacing.xxl,
               ),
               sliver: SliverGrid.builder(
                 itemCount: items.length,
                 gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: 215,
+                  maxCrossAxisExtent: 205,
                   mainAxisSpacing: AppSpacing.md,
                   crossAxisSpacing: AppSpacing.md,
-                  childAspectRatio: 0.64,
+                  childAspectRatio: 0.60,
                 ),
                 itemBuilder: (context, index) {
                   final ug = items[index];
                   return RepaintBoundary(
-                    child: _LibraryGameCard(
-                      ug: ug,
+                    child: GameCard(
+                      userGame: ug,
                       gotyYears: libraryState.gotyYearsFor(ug.gameId),
+                      onTap: () =>
+                          context.push('/game/${ug.gameId}', extra: ug),
                     ),
                   );
                 },
               ),
             ),
         ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        tooltip: 'Add Game',
-        onPressed: _showAddGameDialog,
-        backgroundColor: AppColors.psBlue,
-        foregroundColor: AppColors.textPrimary,
-        child: const Icon(Icons.add_rounded),
-      ),
-    );
-  }
-}
-
-class _FeaturedGameHero extends StatelessWidget {
-  const _FeaturedGameHero({
-    required this.ug,
-    required this.gotyYears,
-  });
-
-  final UserGame ug;
-  final List<int> gotyYears;
-
-  @override
-  Widget build(BuildContext context) {
-    final game = ug.game;
-    final bgRaw = (game.backdropUrl?.isNotEmpty ?? false)
-        ? game.backdropUrl
-        : game.coverUrl;
-    final bgResolved = GameCoverImage.resolveImageUrl(bgRaw);
-    final isWide = MediaQuery.sizeOf(context).width >= 600;
-    final eyebrow = ug.isCurrentlyPlaying
-        ? 'FEATURED • PLAYING'
-        : (ug.lastPlayedAt != null ? 'FEATURED • RECENTLY PLAYED' : 'FEATURED GAME');
-
-    final metaParts = <String>[
-      ug.platform,
-      if (game.releaseDate != null) '${game.releaseDate!.year}',
-      if (game.genres.isNotEmpty) game.genres.first,
-      if (game.developer?.isNotEmpty ?? false) game.developer!,
-    ];
-
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.bgSecondary,
-        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-        border: Border.all(color: AppColors.borderStrong),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        children: [
-          if (bgResolved != null)
-            Positioned.fill(
-              child: CachedNetworkImage(
-                imageUrl: bgResolved,
-                fit: BoxFit.cover,
-                memCacheWidth: 720,
-                filterQuality: FilterQuality.low,
-                errorWidget: (_, __, ___) => const SizedBox.shrink(),
-              ),
-            ),
-          const Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.centerLeft,
-                  end: Alignment.centerRight,
-                  colors: [
-                    Color(0xF50C0E13),
-                    Color(0xDF0F1219),
-                    Color(0xB80C0E13),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          const Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Color(0x330C0E13),
-                    Color(0xE80C0E13),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Padding(
-            padding: EdgeInsets.all(isWide ? 18 : 14),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                GameCoverImage(
-                  title: game.title,
-                  coverUrl: game.coverUrl,
-                  width: isWide ? 104 : 84,
-                  height: isWide ? 138 : 112,
-                  trophyBorder: ug.trophyBorderTier,
-                  gotyYears: gotyYears,
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        eyebrow,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1.0,
-                          color: AppColors.psBlueBright,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        game.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                              fontSize: isWide ? 22 : 18,
-                              fontWeight: FontWeight.w800,
-                              height: 1.15,
-                            ),
-                      ),
-                      const SizedBox(height: 5),
-                      Text(
-                        metaParts.join(' · '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                      if (game.summary?.isNotEmpty ?? false) ...[
-                        const SizedBox(height: 6),
-                        Text(
-                          game.summary!,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            height: 1.35,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 10,
-                        runSpacing: 6,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          if (ug.numericRating != null)
-                            RatingBadge(rating: ug.numericRating!, compact: true),
-                          if (ug.effectiveTier != null)
-                            TierBadge(tier: ug.effectiveTier!, compact: true),
-                          if (ug.trophyProgress > 0 || ug.isPsnVerified)
-                            Text(
-                              '${ug.trophyProgress}% Trophies',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                          if (ug.playtimeMinutes != null &&
-                              ug.playtimeMinutes! > 0)
-                            Text(
-                              '${(ug.playtimeMinutes! / 60).toStringAsFixed(ug.playtimeMinutes! >= 600 ? 0 : 1)}h',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        children: [
-                          ElevatedButton.icon(
-                            onPressed: () =>
-                                context.push('/game/${ug.gameId}', extra: ug),
-                            icon: const Icon(Icons.open_in_new_rounded, size: 15),
-                            label: const Text('Details'),
-                            style: ElevatedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 8,
-                              ),
-                              minimumSize: const Size(0, 34),
-                              textStyle: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          OutlinedButton.icon(
-                            onPressed: () =>
-                                openOfficialTrailer(context, game.title),
-                            icon: const Icon(
-                              Icons.play_circle_outline_rounded,
-                              size: 16,
-                            ),
-                            label: const Text('Trailer'),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: AppColors.textPrimary,
-                              side: const BorderSide(
-                                color: AppColors.borderStrong,
-                              ),
-                              backgroundColor: const Color(0x9912151C),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 8,
-                              ),
-                              minimumSize: const Size(0, 34),
-                              textStyle: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _RecentShelfCard extends StatelessWidget {
-  const _RecentShelfCard({
-    required this.ug,
-    required this.gotyYears,
-  });
-
-  final UserGame ug;
-  final List<int> gotyYears;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () => context.push('/game/${ug.gameId}', extra: ug),
-      borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-      child: SizedBox(
-        width: 100,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            GameCoverImage(
-              title: ug.game.title,
-              coverUrl: ug.game.coverUrl,
-              width: 100,
-              height: 132,
-              trophyBorder: ug.trophyBorderTier,
-              gotyYears: gotyYears,
-            ),
-            const SizedBox(height: 5),
-            Text(
-              ug.game.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              ug.trophyProgress > 0
-                  ? '${ug.trophyProgress}% • ${ug.platform}'
-                  : ug.platform,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 10.5,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -919,13 +511,13 @@ class _LibraryFilterTab extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 140),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
           color: selected ? AppColors.psBlueSubtle : AppColors.bgSecondary,
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
           border: Border.all(
             color: selected ? AppColors.psBlueBright : AppColors.border,
           ),
@@ -938,128 +530,6 @@ class _LibraryFilterTab extends StatelessWidget {
             color: selected ? AppColors.textPrimary : AppColors.textSecondary,
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _LibraryGameCard extends StatelessWidget {
-  const _LibraryGameCard({
-    required this.ug,
-    required this.gotyYears,
-  });
-
-  final UserGame ug;
-  final List<int> gotyYears;
-
-  @override
-  Widget build(BuildContext context) {
-    final effStatus = ug.effectiveStatus;
-    return PsCard(
-      padding: const EdgeInsets.all(10),
-      isPlatinum: ug.isPlatinum,
-      onTap: () => context.push('/game/${ug.gameId}', extra: ug),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: GameCoverImage(
-                    title: ug.game.title,
-                    coverUrl: ug.game.coverUrl,
-                    width: double.infinity,
-                    trophyBorder: ug.trophyBorderTier,
-                    gotyYears: gotyYears,
-                  ),
-                ),
-                Positioned(
-                  top: 6,
-                  left: 6,
-                  child: PsBadge(
-                    label: ug.platform,
-                    color: AppColors.textPrimary,
-                    compact: true,
-                    overlay: true,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            ug.game.title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                ),
-          ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              Expanded(
-                child: ug.isPlatinum || effStatus == GameStatus.platinumed
-                    ? const Align(
-                        alignment: Alignment.centerLeft,
-                        child: Tooltip(
-                          message: 'Platinum Trophy Earned',
-                          child: TrophySvgIcon(
-                            type: TrophyType.platinum,
-                            size: 24,
-                          ),
-                        ),
-                      )
-                    : effStatus != GameStatus.completed
-                        ? PsBadge(
-                            label: effStatus.label,
-                            color: statusColor(effStatus),
-                            compact: true,
-                          )
-                        : Text(
-                            ug.platform,
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-              ),
-              if (ug.numericRating != null) ...[
-                const SizedBox(width: 6),
-                RatingBadge(rating: ug.numericRating!, compact: true),
-              ],
-            ],
-          ),
-          if (ug.isPsnVerified || ug.trophyProgress > 0) ...[
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                if (ug.isPsnVerified)
-                  const Icon(
-                    Icons.verified_rounded,
-                    size: 13,
-                    color: AppColors.psBlueBright,
-                  ),
-                if (ug.isPsnVerified) const SizedBox(width: 4),
-                Expanded(
-                  child: LinearProgressIndicator(
-                    value: ug.trophyProgress / 100,
-                    minHeight: 4,
-                    backgroundColor: AppColors.bgElevated,
-                    color: ug.trophyProgress == 100
-                        ? AppColors.platinum
-                        : AppColors.psBlueBright,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  '${ug.trophyProgress}%',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
-            ),
-          ],
-        ],
       ),
     );
   }

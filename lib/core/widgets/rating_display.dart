@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import '../../models/user_game.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
-import 'ps_badge.dart';
 
 class RatingStyle {
   const RatingStyle({
@@ -20,46 +19,55 @@ class RatingStyle {
   static RatingStyle forScore(double score) {
     if (score >= 10.0) {
       return const RatingStyle(
-        color: AppColors.platinumHighlight,
-        label: 'Plat',
+        color: AppColors.tierGoat,
+        label: 'GOAT',
         tier: TierRank.goat,
-        icon: Icons.workspace_premium_rounded,
+        icon: Icons.star_rounded,
       );
     }
     if (score >= 9.0) {
       return const RatingStyle(
-        color: AppColors.gold,
-        label: 'Gold',
+        color: AppColors.tierS,
+        label: 'S',
         tier: TierRank.s,
-        icon: Icons.auto_awesome_rounded,
+        icon: Icons.star_rounded,
       );
     }
     if (score >= 7.5) {
       return const RatingStyle(
-        color: AppColors.rankSilver,
-        label: 'Silver',
+        color: AppColors.tierA,
+        label: 'A',
         tier: TierRank.a,
-        icon: Icons.thumb_up_alt_rounded,
+        icon: Icons.star_rounded,
       );
     }
     if (score >= 5.5) {
       return const RatingStyle(
-        color: AppColors.rankBronze,
-        label: 'Bronze',
+        color: AppColors.tierB,
+        label: 'B',
         tier: TierRank.b,
-        icon: Icons.check_circle_rounded,
+        icon: Icons.star_rounded,
+      );
+    }
+    if (score >= 3.5) {
+      return const RatingStyle(
+        color: AppColors.tierC,
+        label: 'C',
+        tier: TierRank.c,
+        icon: Icons.star_rounded,
       );
     }
     return const RatingStyle(
-      color: AppColors.rankCopper,
-      label: 'Copper',
-      tier: TierRank.c,
-      icon: Icons.remove_circle_outline_rounded,
+      color: AppColors.tierD,
+      label: 'D',
+      tier: TierRank.d,
+      icon: Icons.star_rounded,
     );
   }
 }
 
-/// Crisp color-graded rating pill for cards and lists.
+/// Personal rating badge: always displays numeric score with a star icon
+/// (never a trophy icon — trophy icons are reserved strictly for real PSN trophies).
 class RatingBadge extends StatelessWidget {
   const RatingBadge({
     super.key,
@@ -75,109 +83,32 @@ class RatingBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = RatingStyle.forScore(rating);
-    final isPlatRank = rating >= 10.0;
-    final text = isPlatRank
-        ? (compact ? '10' : '10.0 • Plat')
-        : (showLabel
-            ? '${rating.toStringAsFixed(1)} • ${style.label}'
-            : rating.toStringAsFixed(1));
-
-    if (isPlatRank) {
-      return Container(
-        padding: const EdgeInsets.all(1.2),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppSpacing.radiusSm + 1),
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color(0xFFF5FAFF),
-              Color(0xFFA9C5E6),
-              Color(0xFF4A93E2),
-              Color(0xFFD6E8FF),
-            ],
-          ),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x444A93E2),
-              blurRadius: 6,
-              offset: Offset(0, 1),
-            ),
-          ],
-        ),
-        child: Container(
-          padding: EdgeInsets.symmetric(
-            horizontal: compact ? 7 : 10,
-            vertical: compact ? 3 : 4,
-          ),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-            gradient: const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Color(0xFF1A2D46),
-                Color(0xFF0E1826),
-                Color(0xFF14243B),
-              ],
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TierRankIcon(
-                tier: style.tier,
-                size: compact ? 13 : 16,
-              ),
-              const SizedBox(width: 4),
-              Flexible(
-                child: Text(
-                  text,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: compact ? 10.5 : 12,
-                    fontWeight: FontWeight.w800,
-                    color: const Color(0xFFF0F6FF),
-                    height: 1.15,
-                    letterSpacing: 0.4,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
+    final scoreText =
+        rating % 1 == 0 ? rating.toStringAsFixed(rating >= 10.0 ? 0 : 1) : rating.toStringAsFixed(1);
+    final text = showLabel ? '${rating.toStringAsFixed(1)} • ${style.label}' : scoreText;
 
     return Container(
       padding: EdgeInsets.symmetric(
-        horizontal: compact ? 7 : 10,
+        horizontal: compact ? 6 : 9,
         vertical: compact ? 3 : 4,
       ),
       decoration: BoxDecoration(
-        color: const Color(0xF2101319),
+        color: AppColors.bgElevated,
         borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
         border: Border.all(
-          color: style.color.withValues(alpha: 0.78),
-          width: 1.2,
+          color: AppColors.borderStrong,
+          width: 1.0,
         ),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x66000000),
-            blurRadius: 4,
-            offset: Offset(0, 1),
-          ),
-        ],
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          TierRankIcon(
-            tier: style.tier,
-            size: compact ? 14 : 16,
+          Icon(
+            Icons.star_rounded,
+            size: compact ? 13 : 15,
+            color: AppColors.gold,
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 3),
           Flexible(
             child: Text(
               text,
@@ -185,8 +116,8 @@ class RatingBadge extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: compact ? 11 : 12.5,
-                fontWeight: FontWeight.w800,
-                color: style.color,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
                 height: 1.15,
               ),
             ),

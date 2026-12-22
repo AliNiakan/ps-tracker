@@ -268,23 +268,54 @@ void main() {
       expect(bundle.gamesForTier(TierRank.goat).map((g) => g.game.title), ['Elden Ring']);
     });
 
-    test('TierRank.fromRating maps Plat, Gold, Silver, Bronze, Copper', () {
+    test('TierRank.fromRating maps scores 1-10 into D..GOAT', () {
       expect(TierRank.fromRating(null), isNull);
       expect(TierRank.fromRating(10.0), TierRank.goat);
-      expect(TierRank.fromRating(10.0)?.displayName, 'Plat');
+      expect(TierRank.fromRating(10.0)?.displayName, 'GOAT');
       expect(TierRank.fromRating(9.5), TierRank.s);
-      expect(TierRank.fromRating(9.0)?.displayName, 'Gold');
+      expect(TierRank.fromRating(9.0)?.displayName, 'S');
       expect(TierRank.fromRating(8.0), TierRank.a);
-      expect(TierRank.fromRating(7.5)?.displayName, 'Silver');
+      expect(TierRank.fromRating(7.5)?.displayName, 'A');
       expect(TierRank.fromRating(6.5), TierRank.b);
-      expect(TierRank.fromRating(5.5)?.displayName, 'Bronze');
+      expect(TierRank.fromRating(5.5)?.displayName, 'B');
       expect(TierRank.fromRating(4.0), TierRank.c);
-      expect(TierRank.fromRating(2.0)?.displayName, 'Copper');
-      expect(TierRank.fromString('PLAT'), TierRank.goat);
-      expect(TierRank.fromString('GOLD'), TierRank.s);
-      expect(TierRank.fromString('SILVER'), TierRank.a);
-      expect(TierRank.fromString('BRONZE'), TierRank.b);
-      expect(TierRank.fromString('COPPER'), TierRank.c);
+      expect(TierRank.fromRating(2.0), TierRank.d);
+    });
+
+    test('Auto-synced unfinished PSN games inactive >21 days count as Dropped',
+        () {
+      final recent = UserGame(
+        id: 'act-1',
+        userId: 'u1',
+        gameId: 'g1',
+        game: const Game(id: 'g1', title: 'Active Game'),
+        status: GameStatus.playing,
+        isPsnVerified: true,
+        isManualStatus: false,
+        earnedBronze: 2,
+        trophyProgress: 15,
+        lastPlayedAt: DateTime.now().subtract(const Duration(days: 5)),
+      );
+      final stale = UserGame(
+        id: 'stale-1',
+        userId: 'u1',
+        gameId: 'g2',
+        game: const Game(id: 'g2', title: 'Old Game'),
+        status: GameStatus.playing,
+        isPsnVerified: true,
+        isManualStatus: false,
+        earnedBronze: 2,
+        trophyProgress: 15,
+        lastPlayedAt: DateTime.now().subtract(const Duration(days: 25)),
+      );
+      final manual = stale.copyWith(isManualStatus: true);
+
+      expect(recent.effectiveStatus, GameStatus.playing);
+      expect(recent.isCurrentlyPlaying, isTrue);
+      expect(stale.effectiveStatus, GameStatus.dropped);
+      expect(stale.isCurrentlyPlaying, isFalse);
+      expect(manual.effectiveStatus, GameStatus.playing);
+      expect(manual.isCurrentlyPlaying, isTrue);
     });
 
     test('RatingComparisonEntry requires >= 3 ratings for community average', () {

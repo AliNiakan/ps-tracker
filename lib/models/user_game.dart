@@ -28,56 +28,45 @@ enum GameStatus {
 }
 
 enum TierRank {
-  goat('GOAT', 'Plat', '10.0'),
-  s('S', 'Gold', '9.0 – 9.5'),
-  a('A', 'Silver', '7.5 – 8.5'),
-  b('B', 'Bronze', '5.5 – 7.0'),
-  c('C', 'Copper', '1.0 – 5.0'),
-  d('D', 'Copper', '1.0 – 5.0');
+  goat('GOAT', 'GOAT', '10.0'),
+  s('S', 'S', '9.0 – 9.5'),
+  a('A', 'A', '7.5 – 8.5'),
+  b('B', 'B', '5.5 – 7.0'),
+  c('C', 'C', '3.5 – 5.0'),
+  d('D', 'D', '1.0 – 3.0');
 
   const TierRank(this.value, this.label, this.scoreRange);
   /// Database value kept compatible with existing Supabase CHECK constraints.
   final String value;
-  /// User-facing rank name (Plat / Gold / Silver / Bronze / Copper).
+  /// User-facing tier label (GOAT, S, A, B, C, D).
   final String label;
   final String scoreRange;
 
-  /// Canonical 5 ranks displayed in Tier Lists, badges, and distributions.
-  static const List<TierRank> displayTiers = [
-    TierRank.goat,
-    TierRank.s,
-    TierRank.a,
-    TierRank.b,
-    TierRank.c,
-  ];
+  static const List<TierRank> displayTiers = TierRank.values;
 
-  /// Collapses legacy D rows into Copper without deleting user data.
-  TierRank get canonical => this == TierRank.d ? TierRank.c : this;
+  TierRank get canonical => this;
 
   String get displayName => label;
 
   static TierRank? fromString(String? raw) {
     if (raw == null || raw.isEmpty) return null;
     final upper = raw.toUpperCase();
-    if (upper == 'PLAT' || upper == 'PLATINUM') return TierRank.goat;
-    if (upper == 'GOLD') return TierRank.s;
-    if (upper == 'SILVER') return TierRank.a;
-    if (upper == 'BRONZE') return TierRank.b;
-    if (upper == 'COPPER') return TierRank.c;
     for (final tier in TierRank.values) {
       if (tier.value == upper) return tier;
     }
     return null;
   }
 
-  /// Maps a 1.0–10.0 rating to Plat, Gold, Silver, Bronze, Copper.
+  /// Confirmed score-to-tier mapping:
+  /// 10.0 → GOAT, 9.0–9.5 → S, 7.5–8.5 → A, 5.5–7.0 → B, 3.5–5.0 → C, 1.0–3.0 → D.
   static TierRank? fromRating(double? rating) {
     if (rating == null) return null;
     if (rating >= 10.0) return TierRank.goat;
     if (rating >= 9.0) return TierRank.s;
     if (rating >= 7.5) return TierRank.a;
     if (rating >= 5.5) return TierRank.b;
-    return TierRank.c;
+    if (rating >= 3.5) return TierRank.c;
+    return TierRank.d;
   }
 }
 
@@ -146,21 +135,35 @@ class UserGame extends Equatable {
       earnedPlatinum > 0 ||
       (status == GameStatus.platinumed && (!isPsnVerified || isManualStatus));
 
-  /// Normalized status combining trophy truth with manual selections:
+  /// Number of days without activity after which an auto-synced unfinished
+  /// PSN game is considered dropped (manual statuses are never overwritten).
+  static const int inactiveDaysThreshold = 21;
+
+  /// Normalized status combining trophy truth, 21-day inactivity rule, and manual selections:
   /// - Earned Platinum always displays as Platinum, never Completed.
+  /// - Manual statuses are never overwritten.
   /// - Auto-synced 0% PSN titles with 0 earned trophies do not qualify as Playing.
+  /// - Auto-synced started unfinished PSN titles inactive for > 21 days count as Dropped.
   GameStatus get effectiveStatus {
     if (isPlatinum) return GameStatus.platinumed;
-    if (status == GameStatus.playing &&
-        isPsnVerified &&
-        !isManualStatus &&
-        trophyProgress == 0 &&
-        totalEarnedTrophies == 0) {
-      return GameStatus.none;
+    if (isManualStatus) return status;
+
+    if (status == GameStatus.playing && isPsnVerified) {
+      if (trophyProgress == 0 && totalEarnedTrophies == 0) {
+        return GameStatus.none;
+      }
+      final refDate = lastPlayedAt;
+      if (refDate != null &&
+          DateTime.now().difference(refDate).inDays > inactiveDaysThreshold) {
+        return GameStatus.dropped;
+      }
+      if (refDate == null && trophyProgress < 100) {
+        return GameStatus.dropped;
+      }
     }
+
     if (status == GameStatus.platinumed &&
         isPsnVerified &&
-        !isManualStatus &&
         earnedPlatinum == 0) {
       return trophyProgress == 100 ? GameStatus.completed : GameStatus.none;
     }
@@ -175,11 +178,14 @@ class UserGame extends Equatable {
       effectiveStatus == GameStatus.playing ||
       effectiveStatus == GameStatus.replaying;
 
-  /// Platinum, Gold, Silver, or None (Bronze has no special cover border).
+  /// Cover border strictly reflects the user's personal QUALITY tier
+  /// (never earned PSN trophy counts):
+  /// GOAT → Platinum metallic, S → Gold metallic, A → Silver metallic.
   TrophyBorderTier get trophyBorderTier {
-    if (isPlatinum) return TrophyBorderTier.platinum;
-    if (earnedGold > 0) return TrophyBorderTier.gold;
-    if (earnedSilver > 0) return TrophyBorderTier.silver;
+    final t = effectiveTier;
+    if (t == TierRank.goat) return TrophyBorderTier.platinum;
+    if (t == TierRank.s) return TrophyBorderTier.gold;
+    if (t == TierRank.a) return TrophyBorderTier.silver;
     return TrophyBorderTier.none;
   }
 

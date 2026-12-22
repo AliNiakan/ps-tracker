@@ -47,11 +47,11 @@ class AppColors {
   static const Color rankGoldDeepBlue = Color(0xFF1D5FA8);
   static const Color rankGoldDeepBlueBright = Color(0xFF5FA6F5);
 
-  // Tier Ranking Colors (Plat > Gold > Silver > Bronze > Copper)
-  static const Color tierGoat = Color(0xFFD6E8FF);
+  // Quality Tier Colors (metallic strictly for GOAT/S/A borders & trophies)
+  static const Color tierGoat = Color(0xFFEBF4FF);
   static const Color tierS = Color(0xFFE5B84B);
   static const Color tierA = Color(0xFFC8D0DA);
-  static const Color tierB = Color(0xFFCD8B55);
-  static const Color tierC = Color(0xFFC86F43);
-  static const Color tierD = Color(0xFFC86F43);
+  static const Color tierB = Color(0xFF7CB38B);
+  static const Color tierC = Color(0xFFC8A26B);
+  static const Color tierD = Color(0xFFC46F6F);
 }

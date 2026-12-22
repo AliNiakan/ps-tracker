@@ -124,117 +124,40 @@ class TierBadge extends StatelessWidget {
   final TierRank tier;
   final bool compact;
 
-  Color get _color => switch (tier.canonical) {
-        TierRank.goat => AppColors.platinumHighlight,
-        TierRank.s => AppColors.gold,
-        TierRank.a => AppColors.rankSilver,
-        TierRank.b => AppColors.rankBronze,
-        _ => AppColors.rankCopper,
+  Color get _color => switch (tier) {
+        TierRank.goat => AppColors.tierGoat,
+        TierRank.s => AppColors.tierS,
+        TierRank.a => AppColors.tierA,
+        TierRank.b => AppColors.tierB,
+        TierRank.c => AppColors.tierC,
+        TierRank.d => AppColors.tierD,
       };
 
   @override
   Widget build(BuildContext context) {
-    final isPlatRank = tier.canonical == TierRank.goat;
-    if (isPlatRank) {
-      return Container(
-        padding: const EdgeInsets.all(1.2),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppSpacing.radiusSm + 1),
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color(0xFFF5FAFF),
-              Color(0xFFA9C5E6),
-              Color(0xFF4A93E2),
-              Color(0xFFD6E8FF),
-            ],
-          ),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x444A93E2),
-              blurRadius: 6,
-              offset: Offset(0, 1),
-            ),
-          ],
-        ),
-        child: Container(
-          padding: EdgeInsets.symmetric(
-            horizontal: compact ? 7 : 10,
-            vertical: compact ? 3 : 4,
-          ),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-            gradient: const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Color(0xFF1A2D46),
-                Color(0xFF0E1826),
-                Color(0xFF14243B),
-              ],
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TierRankIcon(
-                tier: tier,
-                size: compact ? 13 : 16,
-              ),
-              const SizedBox(width: 4),
-              Text(
-                tier.displayName,
-                style: TextStyle(
-                  fontSize: compact ? 10.5 : 12,
-                  fontWeight: FontWeight.w800,
-                  color: const Color(0xFFF0F6FF),
-                  height: 1.15,
-                  letterSpacing: 0.4,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
+    final isGoat = tier == TierRank.goat;
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: compact ? 7 : 10,
         vertical: compact ? 3 : 4,
       ),
       decoration: BoxDecoration(
-        color: const Color(0xF2121215),
+        color: isGoat ? const Color(0xFF1A2636) : AppColors.bgElevated,
         borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
         border: Border.all(
-          color: _color.withValues(alpha: 0.8),
-          width: 1.2,
+          color: _color.withValues(alpha: isGoat ? 0.85 : 0.72),
+          width: isGoat ? 1.3 : 1.0,
         ),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x66000000),
-            blurRadius: 4,
-            offset: Offset(0, 1),
-          ),
-        ],
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TierRankIcon(tier: tier, size: compact ? 13 : 15),
-          const SizedBox(width: 4),
-          Text(
-            tier.displayName,
-            style: TextStyle(
-              fontSize: compact ? 10.5 : 12,
-              fontWeight: FontWeight.w800,
-              color: _color,
-              height: 1.15,
-              letterSpacing: 0.25,
-            ),
-          ),
-        ],
+      child: Text(
+        tier.value,
+        style: TextStyle(
+          fontSize: compact ? 10.5 : 12,
+          fontWeight: FontWeight.w800,
+          color: _color,
+          height: 1.1,
+          letterSpacing: isGoat ? 0.5 : 0.25,
+        ),
       ),
     );
   }

@@ -63,10 +63,10 @@ void main() {
       ),
     );
 
-    expect(find.text('Plat'), findsOneWidget);
-    expect(find.text('Silver'), findsOneWidget);
+    expect(find.text('GOAT'), findsOneWidget);
+    expect(find.text('A'), findsOneWidget);
     expect(find.text('9.5'), findsOneWidget);
-    expect(find.text('10.0 • Plat'), findsOneWidget);
+    expect(find.text('10.0 • GOAT'), findsOneWidget);
   });
 
   testWidgets('GameCoverImage renders Platinum, Gold, Silver, and GOTY indicator',
@@ -118,16 +118,16 @@ void main() {
   });
 
   test('HomeScreen.greetingForTime returns accurate local time greetings', () {
-    expect(HomeScreen.greetingForTime(DateTime(2026, 12, 19, 0, 30)), 'GOOD NIGHT');
-    expect(HomeScreen.greetingForTime(DateTime(2026, 12, 19, 4, 59)), 'GOOD NIGHT');
+    expect(HomeScreen.greetingForTime(DateTime(2026, 12, 19, 0, 30)), 'GOOD EVENING');
+    expect(HomeScreen.greetingForTime(DateTime(2026, 12, 19, 4, 59)), 'GOOD EVENING');
     expect(HomeScreen.greetingForTime(DateTime(2026, 12, 19, 5, 0)), 'GOOD MORNING');
     expect(HomeScreen.greetingForTime(DateTime(2026, 12, 19, 11, 59)), 'GOOD MORNING');
     expect(HomeScreen.greetingForTime(DateTime(2026, 12, 19, 12, 0)), 'GOOD AFTERNOON');
     expect(HomeScreen.greetingForTime(DateTime(2026, 12, 19, 17, 59)), 'GOOD AFTERNOON');
     expect(HomeScreen.greetingForTime(DateTime(2026, 12, 19, 18, 0)), 'GOOD EVENING');
     expect(HomeScreen.greetingForTime(DateTime(2026, 12, 19, 21, 59)), 'GOOD EVENING');
-    expect(HomeScreen.greetingForTime(DateTime(2026, 12, 19, 22, 0)), 'GOOD NIGHT');
-    expect(HomeScreen.greetingForTime(DateTime(2026, 12, 19, 23, 45)), 'GOOD NIGHT');
+    expect(HomeScreen.greetingForTime(DateTime(2026, 12, 19, 22, 0)), 'GOOD EVENING');
+    expect(HomeScreen.greetingForTime(DateTime(2026, 12, 19, 23, 45)), 'GOOD EVENING');
   });
 
   testWidgets(
@@ -482,7 +482,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(find.byType(GotyVerticalStrip), findsOneWidget);
+    expect(find.byType(GotyVerticalStrip), findsNothing);
     expect(find.text("'26"), findsOneWidget);
     expect(find.text("'25"), findsOneWidget);
     await tester.binding.setSurfaceSize(null);
@@ -554,14 +554,14 @@ void main() {
     );
   });
 
-  test('GameCoverImage defaults to BoxFit.contain with ambientFill enabled', () {
+  test('GameCoverImage defaults to BoxFit.cover without duplicate ambient fill', () {
     const widget = GameCoverImage(title: 'Alan Wake 2');
-    expect(widget.fit, BoxFit.contain);
-    expect(widget.ambientFill, isTrue);
+    expect(widget.fit, BoxFit.cover);
+    expect(widget.ambientFill, isFalse);
   });
 
   testWidgets(
-      'LibraryScreen renders featured hero, Trailer button, and recent shelf',
+      'LibraryScreen focuses on search, filters, sorting, and collection without featured hero',
       (tester) async {
     final seeded = LibraryState(
       games: [
@@ -616,9 +616,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      expect(find.text('Ghost of Tsushima'), findsWidgets);
-      expect(find.text('Trailer'), findsOneWidget);
-      expect(find.text('RECENTLY PLAYED'), findsOneWidget);
+      expect(find.text('Ghost of Tsushima'), findsOneWidget);
+      expect(find.text('Trailer'), findsNothing);
+      expect(find.text('RECENTLY PLAYED'), findsNothing);
     }
     await tester.binding.setSurfaceSize(null);
   });

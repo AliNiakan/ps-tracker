@@ -5,7 +5,6 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/utils/date_formatters.dart';
 import '../../core/widgets/game_cover_image.dart';
 import '../../core/widgets/ps_avatar.dart';
-import '../../core/widgets/ps_badge.dart';
 import '../../core/widgets/ps_empty_state.dart';
 import '../../models/user_game.dart';
 import '../../services/tier_share_service.dart';
@@ -28,12 +27,13 @@ class _PublicTierListScreenState extends State<PublicTierListScreen> {
     _future = TierShareService.fetchPublicByToken(widget.shareToken);
   }
 
-  Color _tierColor(TierRank tier) => switch (tier.canonical) {
-        TierRank.goat => AppColors.platinumHighlight,
-        TierRank.s => AppColors.gold,
-        TierRank.a => AppColors.rankSilver,
-        TierRank.b => AppColors.rankBronze,
-        _ => AppColors.rankCopper,
+  Color _tierColor(TierRank tier) => switch (tier) {
+        TierRank.goat => AppColors.tierGoat,
+        TierRank.s => AppColors.tierS,
+        TierRank.a => AppColors.tierA,
+        TierRank.b => AppColors.tierB,
+        TierRank.c => AppColors.tierC,
+        TierRank.d => AppColors.tierD,
       };
 
   @override
@@ -178,25 +178,18 @@ class _PublicTierListScreenState extends State<PublicTierListScreen> {
                                       vertical: 12,
                                       horizontal: 4,
                                     ),
-                                    child: Column(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        TierRankIcon(
-                                          tier: tier,
-                                          size: isWide ? 30 : 24,
+                                    child: Center(
+                                      child: Text(
+                                        tier.displayName,
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          fontSize: tier == TierRank.goat
+                                              ? (isWide ? 14 : 11.5)
+                                              : (isWide ? 18 : 16),
+                                          fontWeight: FontWeight.w900,
+                                          color: color,
                                         ),
-                                        const SizedBox(height: 3),
-                                        Text(
-                                          tier.displayName,
-                                          textAlign: TextAlign.center,
-                                          style: TextStyle(
-                                            fontSize: isWide ? 13 : 11,
-                                            fontWeight: FontWeight.w800,
-                                            color: color,
-                                          ),
-                                        ),
-                                      ],
+                                      ),
                                     ),
                                   ),
                                   Expanded(
@@ -219,27 +212,14 @@ class _PublicTierListScreenState extends State<PublicTierListScreen> {
                                                 for (final item in items)
                                                   Tooltip(
                                                     message: item.title,
-                                                    child: Row(
-                                                      mainAxisSize:
-                                                          MainAxisSize.min,
-                                                      children: [
-                                                        GameCoverImage(
-                                                          title: item.title,
-                                                          coverUrl:
-                                                              item.coverUrl,
-                                                          width: tileWidth,
-                                                          height: tileHeight,
-                                                          trophyBorder:
-                                                              item.trophyBorder,
-                                                        ),
-                                                        if (item.gotyYears
-                                                            .isNotEmpty)
-                                                          GotyVerticalStrip(
-                                                            years:
-                                                                item.gotyYears,
-                                                            height: tileHeight,
-                                                          ),
-                                                      ],
+                                                    child: GameCoverImage(
+                                                      title: item.title,
+                                                      coverUrl: item.coverUrl,
+                                                      width: tileWidth,
+                                                      height: tileHeight,
+                                                      fit: BoxFit.cover,
+                                                      trophyBorder:
+                                                          item.trophyBorder,
                                                     ),
                                                   ),
                                               ],

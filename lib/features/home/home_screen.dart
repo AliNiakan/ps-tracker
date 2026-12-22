@@ -27,14 +27,12 @@ class HomeScreen extends ConsumerStatefulWidget {
   /// Returns an uppercase greeting matching the user's local device time:
   /// - 05:00–11:59: GOOD MORNING
   /// - 12:00–17:59: GOOD AFTERNOON
-  /// - 18:00–21:59: GOOD EVENING
-  /// - 22:00–04:59: GOOD NIGHT
+  /// - 18:00–04:59: GOOD EVENING
   static String greetingForTime(DateTime localTime) {
     final hour = localTime.hour;
     if (hour >= 5 && hour < 12) return 'GOOD MORNING';
     if (hour >= 12 && hour < 18) return 'GOOD AFTERNOON';
-    if (hour >= 18 && hour < 22) return 'GOOD EVENING';
-    return 'GOOD NIGHT';
+    return 'GOOD EVENING';
   }
 
   @override

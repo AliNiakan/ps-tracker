@@ -16,8 +16,8 @@ class GameCoverImage extends StatelessWidget {
     this.height,
     this.aspectRatio = 3 / 4,
     this.borderRadius = AppSpacing.radiusSm,
-    this.fit = BoxFit.contain,
-    this.ambientFill = true,
+    this.fit = BoxFit.cover,
+    this.ambientFill = false,
     this.isPlatinum = false,
     this.trophyBorder,
     this.isGoty = false,
@@ -101,42 +101,13 @@ class GameCoverImage extends StatelessWidget {
             ? (width! * dpr).round().clamp(160, 720)
             : 480);
 
-    final useAmbientTint =
-        ambientFill && fit == BoxFit.contain && resolvedUrl != null;
-
     final coverVisual = ClipRRect(
       borderRadius: BorderRadius.circular(innerRadius),
       child: ColoredBox(
-        color: const Color(0xFF101014),
+        color: AppColors.bgElevated,
         child: Stack(
           fit: StackFit.expand,
           children: [
-            if (useAmbientTint) ...[
-              // Sample a 2x2 average hue so the backing reflects the cover palette
-              // cleanly without repeating recognizable artwork shapes.
-              CachedNetworkImage(
-                imageUrl: resolvedUrl,
-                fit: BoxFit.cover,
-                memCacheWidth: 2,
-                memCacheHeight: 2,
-                filterQuality: FilterQuality.medium,
-                fadeInDuration: const Duration(milliseconds: 120),
-                placeholder: (_, __) => const SizedBox.shrink(),
-                errorWidget: (_, __, ___) => const SizedBox.shrink(),
-              ),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: Alignment.center,
-                    radius: 1.05,
-                    colors: [
-                      Color(0x8A101014),
-                      Color(0xD40B0B0D),
-                    ],
-                  ),
-                ),
-              ),
-            ],
             resolvedUrl != null
                 ? CachedNetworkImage(
                     imageUrl: resolvedUrl,

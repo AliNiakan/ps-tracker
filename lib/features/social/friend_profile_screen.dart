@@ -1500,12 +1500,13 @@ class _FriendTierListView extends StatelessWidget {
   const _FriendTierListView({required this.bundle});
   final FriendProfileBundle bundle;
 
-  Color _tierColor(TierRank tier) => switch (tier.canonical) {
-        TierRank.goat => AppColors.platinumHighlight,
-        TierRank.s => AppColors.gold,
-        TierRank.a => AppColors.rankSilver,
-        TierRank.b => AppColors.rankBronze,
-        _ => AppColors.rankCopper,
+  Color _tierColor(TierRank tier) => switch (tier) {
+        TierRank.goat => AppColors.tierGoat,
+        TierRank.s => AppColors.tierS,
+        TierRank.a => AppColors.tierA,
+        TierRank.b => AppColors.tierB,
+        TierRank.c => AppColors.tierC,
+        TierRank.d => AppColors.tierD,
       };
 
   @override
@@ -1565,23 +1566,16 @@ class _FriendTierListView extends StatelessWidget {
                             left: Radius.circular(AppSpacing.radiusSm),
                           ),
                         ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            TierRankIcon(tier: tier, size: 26),
-                            const SizedBox(height: 3),
-                            Text(
-                              tier.displayName,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                                color: isGoldRank
-                                    ? const Color(0xFFDCEEFF)
-                                    : color,
-                              ),
+                        child: Center(
+                          child: Text(
+                            tier.displayName,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: isGoldRank ? 14 : 18,
+                              fontWeight: FontWeight.w900,
+                              color: color,
                             ),
-                          ],
+                          ),
                         ),
                       ),
                       Expanded(

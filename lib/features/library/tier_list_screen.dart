@@ -51,12 +51,13 @@ class _TierListScreenState extends ConsumerState<TierListScreen> {
     });
   }
 
-  Color _tierColor(TierRank tier) => switch (tier.canonical) {
-        TierRank.goat => AppColors.platinumHighlight,
-        TierRank.s => AppColors.gold,
-        TierRank.a => AppColors.rankSilver,
-        TierRank.b => AppColors.rankBronze,
-        _ => AppColors.rankCopper,
+  Color _tierColor(TierRank tier) => switch (tier) {
+        TierRank.goat => AppColors.tierGoat,
+        TierRank.s => AppColors.tierS,
+        TierRank.a => AppColors.tierA,
+        TierRank.b => AppColors.tierB,
+        TierRank.c => AppColors.tierC,
+        TierRank.d => AppColors.tierD,
       };
 
   Future<void> _exportTierListImage() async {
@@ -742,18 +743,14 @@ class _TierRow extends StatelessWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      TierRankIcon(tier: tier, size: 28),
-                      const SizedBox(height: 3),
                       Text(
                         tier.displayName,
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          color: isGoldRank
-                              ? const Color(0xFFDCEEFF)
-                              : color,
-                          letterSpacing: 0.3,
+                          fontSize: isGoldRank ? 14 : 18,
+                          fontWeight: FontWeight.w900,
+                          color: color,
+                          letterSpacing: isGoldRank ? 0.5 : 0.2,
                         ),
                       ),
                       const SizedBox(height: 1),
@@ -763,7 +760,7 @@ class _TierRow extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 8.5,
                           fontWeight: FontWeight.w600,
-                          color: color.withValues(alpha: 0.85),
+                          color: color.withValues(alpha: 0.8),
                         ),
                       ),
                     ],
@@ -1003,11 +1000,6 @@ class _TierPosterTile extends StatelessWidget {
               ],
             ),
           ),
-          if (hasGoty)
-            GotyVerticalStrip(
-              years: gotyYears,
-              height: height,
-            ),
         ],
       ),
     );
@@ -1096,16 +1088,11 @@ class _RatingLedgerRow extends StatelessWidget {
               coverUrl: ug.game.coverUrl,
               width: 56,
               height: 76,
-              fit: BoxFit.contain,
+              fit: BoxFit.cover,
               borderRadius: 6,
               trophyBorder: ug.trophyBorderTier,
               isGoty: false,
             ),
-            if (gotyYears.isNotEmpty)
-              GotyVerticalStrip(
-                years: gotyYears,
-                height: 76,
-              ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
