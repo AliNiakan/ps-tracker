@@ -302,7 +302,7 @@ class SupabaseMetascorePredictionsRepository
   @override
   Future<Map<String, MetascorePrediction>> fetchMyPredictions() async {
     final client = SupabaseService.instance.client;
-    final userId = SupabaseService.instance.currentUserId;
+    final userId = client?.auth.currentUser?.id;
     if (client == null || userId == null) return const {};
 
     try {
@@ -413,7 +413,7 @@ class SupabaseMetascorePredictionsRepository
   }) async {
     final validated = validateScore(score);
     final client = SupabaseService.instance.client;
-    final userId = SupabaseService.instance.currentUserId;
+    final userId = client?.auth.currentUser?.id;
     if (client == null || userId == null) {
       throw StateError('Sign in to submit a Metascore prediction.');
     }
@@ -443,7 +443,7 @@ class SupabaseMetascorePredictionsRepository
   @override
   Future<void> deletePrediction(String upcomingGameId) async {
     final client = SupabaseService.instance.client;
-    final userId = SupabaseService.instance.currentUserId;
+    final userId = client?.auth.currentUser?.id;
     if (client == null || userId == null || !isUuid(upcomingGameId)) return;
 
     await client
