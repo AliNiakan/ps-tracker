@@ -1,14 +1,17 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/config/app_config.dart';
 import '../core/utils/playstation_platform_filter.dart';
 import '../models/game.dart';
 import '../models/goty_nominee.dart';
+import 'game_metadata_provider.dart';
 import 'supabase_service.dart';
 
 /// Result of resolving an official GOTY nominee against existing library/DB
-/// records or RAWG metadata.
+/// records, persistent server mappings, RAWG metadata, or curated fallback.
 class ResolvedGotyNominee {
   const ResolvedGotyNominee({
     required this.nominee,
@@ -20,31 +23,69 @@ class ResolvedGotyNominee {
   final GotyNominee nominee;
   final Game? matchedGame;
   final String? coverUrl;
-  final String source; // 'library' | 'database' | 'cache' | 'rawg' | 'placeholder'
+
+  /// One of: 'library' | 'persistent' | 'database' | 'cache' | 'rawg' | 'curated' | 'placeholder'
+  final String source;
 }
 
-/// Loads official historical GOTY nominees (Supabase table when available,
-/// falling back to the built-in 2014–2026 dataset) and resolves canonical
-/// game records + artwork using a strict 3-tier strategy:
-///   1. User's Library (instant, zero network calls) & global Supabase `games`
-///   2. RAWG API via `game-search` Edge Function (`include_all_platforms=true`)
-///      with retry on temporary failures
-///   3. Clean fallback placeholder (never caches transient network errors!)
+/// Shared artwork resolution & caching service with:
+/// - In-flight request deduplication (concurrent callers share one Future)
+/// - Bounded concurrency (max 3 external lookups at a time)
+/// - Shared Dio client with sensible timeouts
+/// - Persistent Supabase `official_goty_nominees` mapping + local SharedPreferences cache
+/// - Exponential backoff retries for transient errors + short 60s failure cooldown
+/// - Strict canonical matching (never substitutes wrong editions/remakes)
 class GotyNomineesService {
   GotyNomineesService._();
   static final GotyNomineesService instance = GotyNomineesService._();
 
-  static const String _prefsKey = 'goty_nominee_artwork_cache_v1';
+  static const String _prefsKey = 'goty_nominee_artwork_cache_v2';
+  static const int maxConcurrentLookups = 3;
+  static const Duration _failureCooldown = Duration(seconds: 60);
+
+  final Dio _dio = Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 6),
+      receiveTimeout: const Duration(seconds: 8),
+    ),
+  );
 
   final Map<String, ResolvedGotyNominee> _resolvedCache = {};
+  final Map<String, Future<ResolvedGotyNominee>> _inFlight = {};
+  final Map<String, DateTime> _failedAt = {};
   List<GotyNominee>? _cachedDataset;
   bool _prefsLoaded = false;
 
-  /// Clears in-memory cache (for unit tests).
+  // Lightweight async semaphore to cap concurrent network requests.
+  int _activeCount = 0;
+  final List<Completer<void>> _waiters = [];
+
+  Future<T> _withConcurrencyLimit<T>(Future<T> Function() task) async {
+    if (_activeCount >= maxConcurrentLookups) {
+      final completer = Completer<void>();
+      _waiters.add(completer);
+      await completer.future;
+    }
+    _activeCount++;
+    try {
+      return await task();
+    } finally {
+      _activeCount--;
+      if (_waiters.isNotEmpty) {
+        _waiters.removeAt(0).complete();
+      }
+    }
+  }
+
+  /// Clears in-memory state (for unit tests).
   void resetForTest() {
     _resolvedCache.clear();
+    _inFlight.clear();
+    _failedAt.clear();
     _cachedDataset = null;
     _prefsLoaded = false;
+    _activeCount = 0;
+    _waiters.clear();
   }
 
   Future<void> _ensurePrefsLoaded() async {
@@ -68,6 +109,7 @@ class GotyNomineesService {
                 year: year,
                 gameId: gameId,
                 gameTitle: title,
+                coverUrl: cover,
               ),
               matchedGame: Game(
                 id: gameId,
@@ -83,8 +125,8 @@ class GotyNomineesService {
           }
         }
       });
-    } catch (_) {
-      // Ignore corrupt local cache safely.
+    } catch (e) {
+      debugPrint('GOTY artwork cache load skipped: $e');
     }
   }
 
@@ -106,8 +148,8 @@ class GotyNomineesService {
         'source': res.source,
       };
       await prefs.setString(_prefsKey, jsonEncode(map));
-    } catch (_) {
-      // Non-fatal: keep in-memory cache working.
+    } catch (e) {
+      debugPrint('GOTY artwork cache write skipped: $e');
     }
   }
 
@@ -131,59 +173,164 @@ class GotyNomineesService {
           _cachedDataset = list;
           return list;
         }
-      } catch (_) {
-        // Migration 0013 may not be applied yet; use static dataset.
+      } catch (e) {
+        debugPrint('GOTY nominees DB fetch failed (using static dataset): $e');
       }
     }
     _cachedDataset = kOfficialGotyNominees;
     return kOfficialGotyNominees;
   }
 
-  /// Synchronous Priority-1 check against the user's loaded library so covers
-  /// appear on frame 1 without waiting on network calls.
-  ResolvedGotyNominee? matchFromLibrarySync(
+  /// Synchronous Priority-1 check against the user's loaded library AND any
+  /// persistent server artwork URL already present on the nominee row.
+  ResolvedGotyNominee? matchInstantSync(
     GotyNominee nominee,
     List<Game> localGames,
   ) {
-    final matched = GotyNominee.findBestMatchingGame(
+    final libMatch = GotyNominee.findBestMatchingGame(
       nominee,
       localGames,
       requireCover: true,
     );
-    if (matched != null) {
+    if (libMatch != null) {
       return ResolvedGotyNominee(
         nominee: nominee,
-        matchedGame: matched,
-        coverUrl: matched.coverUrl,
+        matchedGame: libMatch,
+        coverUrl: libMatch.coverUrl,
         source: 'library',
       );
     }
-    return null;
-  }
 
-  /// Full 3-tier resolution with retry on temporary failures.
-  /// Never permanently caches a failed network lookup as `null`.
-  Future<ResolvedGotyNominee> resolveNominee(
-    GotyNominee nominee, {
-    required List<Game> localGames,
-    Future<List<Game>> Function(String query)? databaseLookup,
-    Future<List<Game>> Function(String query)? rawgLookup,
-    int maxRetries = 2,
-  }) async {
-    // Tier 1A: User's library (always highest priority so artwork matches Library).
-    final libraryMatch = matchFromLibrarySync(nominee, localGames);
-    if (libraryMatch != null) {
-      return libraryMatch;
+    if (nominee.hasVerifiedArtwork) {
+      return ResolvedGotyNominee(
+        nominee: nominee,
+        matchedGame: Game(
+          id: nominee.canonicalGameId ?? nominee.gameId,
+          title: nominee.gameTitle,
+          coverUrl: nominee.coverUrl,
+          releaseDate: DateTime(nominee.year),
+          externalId: nominee.externalGameId,
+          source: nominee.externalProvider ?? 'tga_nominee',
+        ),
+        coverUrl: nominee.coverUrl,
+        source: 'persistent',
+      );
     }
 
-    await _ensurePrefsLoaded();
     final key = _cacheKey(nominee);
     final cached = _resolvedCache[key];
     if (cached != null && (cached.coverUrl?.isNotEmpty ?? false)) {
       return cached;
     }
 
-    // Tier 1B: Global Supabase `public.games` table.
+    // Built-in curated PlayStation catalog check (instant, zero network calls).
+    final curatedMatch = GotyNominee.findBestMatchingGame(
+      nominee,
+      curatedPlayStationCatalog,
+      requireCover: true,
+    );
+    if (curatedMatch != null) {
+      return ResolvedGotyNominee(
+        nominee: nominee,
+        matchedGame: curatedMatch,
+        coverUrl: curatedMatch.coverUrl,
+        source: 'curated',
+      );
+    }
+
+    return null;
+  }
+
+  /// Full 3-tier resolution with deduplication, bounded concurrency, exponential
+  /// backoff retries, and short cooldown for failed lookups.
+  Future<ResolvedGotyNominee> resolveNominee(
+    GotyNominee nominee, {
+    required List<Game> localGames,
+    Future<List<Game>> Function(String query)? databaseLookup,
+    Future<List<Game>> Function(String query)? rawgLookup,
+    List<Game>? curatedFallback,
+    int maxRetries = 2,
+    bool ignoreCooldown = false,
+  }) async {
+    // Tier 1A: User's library (always highest priority so artwork matches Library).
+    final libMatch = GotyNominee.findBestMatchingGame(
+      nominee,
+      localGames,
+      requireCover: true,
+    );
+    if (libMatch != null) {
+      return ResolvedGotyNominee(
+        nominee: nominee,
+        matchedGame: libMatch,
+        coverUrl: libMatch.coverUrl,
+        source: 'library',
+      );
+    }
+
+    // Tier 1B: Persistent server mapping attached directly to the nominee row.
+    if (nominee.hasVerifiedArtwork) {
+      return ResolvedGotyNominee(
+        nominee: nominee,
+        matchedGame: Game(
+          id: nominee.canonicalGameId ?? nominee.gameId,
+          title: nominee.gameTitle,
+          coverUrl: nominee.coverUrl,
+          releaseDate: DateTime(nominee.year),
+          externalId: nominee.externalGameId,
+          source: nominee.externalProvider ?? 'tga_nominee',
+        ),
+        coverUrl: nominee.coverUrl,
+        source: 'persistent',
+      );
+    }
+
+    await _ensurePrefsLoaded();
+    final key = _cacheKey(nominee);
+
+    final cached = _resolvedCache[key];
+    if (cached != null && (cached.coverUrl?.isNotEmpty ?? false)) {
+      return cached;
+    }
+
+    // Deduplicate concurrent requests for the same nominee.
+    final existing = _inFlight[key];
+    if (existing != null) return existing;
+
+    // Avoid hammering external APIs if this exact nominee just failed recently.
+    final lastFailure = _failedAt[key];
+    if (!ignoreCooldown &&
+        lastFailure != null &&
+        DateTime.now().difference(lastFailure) < _failureCooldown) {
+      return ResolvedGotyNominee(nominee: nominee, source: 'placeholder');
+    }
+
+    final future = _withConcurrencyLimit(
+      () => _performLookup(
+        key: key,
+        nominee: nominee,
+        databaseLookup: databaseLookup,
+        rawgLookup: rawgLookup,
+        curatedFallback: curatedFallback ?? curatedPlayStationCatalog,
+        maxRetries: maxRetries,
+      ),
+    );
+    _inFlight[key] = future;
+    try {
+      return await future;
+    } finally {
+      _inFlight.remove(key);
+    }
+  }
+
+  Future<ResolvedGotyNominee> _performLookup({
+    required String key,
+    required GotyNominee nominee,
+    Future<List<Game>> Function(String query)? databaseLookup,
+    Future<List<Game>> Function(String query)? rawgLookup,
+    required List<Game> curatedFallback,
+    required int maxRetries,
+  }) async {
+    // Tier 1C: Global Supabase `public.games` table (full exact title search).
     try {
       final dbCandidates = databaseLookup != null
           ? await databaseLookup(nominee.gameTitle)
@@ -201,15 +348,16 @@ class GotyNomineesService {
           source: 'database',
         );
         _resolvedCache[key] = resolved;
+        _failedAt.remove(key);
         await _persistCacheEntry(key, resolved);
         return resolved;
       }
-    } catch (_) {
-      // Fall through to RAWG lookup without caching failure.
+    } catch (e) {
+      debugPrint('GOTY DB lookup failed for "${nominee.gameTitle}": $e');
     }
 
-    // Tier 2: RAWG metadata search (allows all platforms strictly for official
-    // GOTY nominees such as Zelda/Mario/Metroid) with retry on transient errors.
+    // Tier 2: RAWG metadata search (all platforms allowed strictly for official
+    // GOTY nominees) with exponential backoff retry on transient errors.
     for (var attempt = 0; attempt <= maxRetries; attempt++) {
       try {
         final rawgCandidates = rawgLookup != null
@@ -228,20 +376,45 @@ class GotyNomineesService {
             source: 'rawg',
           );
           _resolvedCache[key] = resolved;
+          _failedAt.remove(key);
           await _persistCacheEntry(key, resolved);
           return resolved;
         }
-        // Successful empty/non-matching response — no need to retry.
+        // Successful empty/non-matching response — stop retrying.
         break;
-      } catch (_) {
+      } catch (e) {
+        debugPrint(
+          'GOTY RAWG lookup attempt ${attempt + 1} failed for "${nominee.gameTitle}": $e',
+        );
         if (attempt < maxRetries) {
-          await Future<void>.delayed(Duration(milliseconds: 350 * (attempt + 1)));
+          await Future<void>.delayed(
+            Duration(milliseconds: 350 * (attempt + 1)),
+          );
         }
       }
     }
 
-    // Tier 3: Clean placeholder (NOT permanently cached so temporary network
-    // failures automatically retry on the next visit).
+    // Tier 3: Existing built-in curated PlayStation catalog (reliable offline fallback).
+    final curatedMatch = GotyNominee.findBestMatchingGame(
+      nominee,
+      curatedFallback,
+      requireCover: true,
+    );
+    if (curatedMatch != null) {
+      final resolved = ResolvedGotyNominee(
+        nominee: nominee,
+        matchedGame: curatedMatch,
+        coverUrl: curatedMatch.coverUrl,
+        source: 'curated',
+      );
+      _resolvedCache[key] = resolved;
+      _failedAt.remove(key);
+      await _persistCacheEntry(key, resolved);
+      return resolved;
+    }
+
+    // Short cooldown only — never permanently blocks future retries.
+    _failedAt[key] = DateTime.now();
     return ResolvedGotyNominee(
       nominee: nominee,
       matchedGame: null,
@@ -255,31 +428,40 @@ class GotyNomineesService {
     if (client == null) return const [];
     final clean = title.trim().replaceAll('%', '');
     if (clean.isEmpty) return const [];
-    final baseWord = GotyNominee.stripEditionSuffix(
-      GotyNominee.normalizeTitle(clean),
-    ).split(' ').take(2).join(' ');
-    final queryTerm = baseWord.isNotEmpty ? baseWord : clean;
 
+    // Use the FULL title so "Final Fantasy VII Rebirth" doesn't get buried
+    // beneath unrelated Final Fantasy titles.
     final rows = await client
         .from('games')
         .select()
-        .ilike('title', '%$queryTerm%')
+        .ilike('title', '%$clean%')
         .limit(12);
 
-    return (rows as List<dynamic>)
+    final parsed = (rows as List<dynamic>)
         .whereType<Map<String, dynamic>>()
         .map(Game.fromJson)
         .toList();
+    if (parsed.isNotEmpty) return parsed;
+
+    // Fallback when colon/punctuation formatting differs (e.g. "Alan Wake II").
+    final normalized = GotyNominee.normalizeTitle(clean);
+    if (normalized.isNotEmpty && normalized != clean.toLowerCase()) {
+      final altRows = await client
+          .from('games')
+          .select()
+          .ilike('title', '%$normalized%')
+          .limit(12);
+      return (altRows as List<dynamic>)
+          .whereType<Map<String, dynamic>>()
+          .map(Game.fromJson)
+          .toList();
+    }
+    return const [];
   }
 
   Future<List<Game>> _searchRawgAnyPlatform(String title) async {
-    final dio = Dio(BaseOptions(
-      connectTimeout: const Duration(seconds: 7),
-      receiveTimeout: const Duration(seconds: 10),
-    ));
-
     if (AppConfig.isSupabaseConfigured) {
-      final res = await dio.get<Map<String, dynamic>>(
+      final res = await _dio.get<Map<String, dynamic>>(
         '${AppConfig.supabaseUrl}/functions/v1/game-search',
         queryParameters: {
           'q': title,
@@ -297,7 +479,7 @@ class GotyNomineesService {
     }
 
     if (AppConfig.hasRawgApiKey) {
-      final res = await dio.get<Map<String, dynamic>>(
+      final res = await _dio.get<Map<String, dynamic>>(
         'https://api.rawg.io/api/games',
         queryParameters: {
           'key': AppConfig.rawgApiKey,

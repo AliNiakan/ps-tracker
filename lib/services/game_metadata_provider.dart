@@ -208,6 +208,10 @@ class CompositeGameMetadataProvider implements GameMetadataProvider {
   }
 }
 
+/// Built-in curated PlayStation catalog exposed for reliable Tier 3 artwork
+/// fallback (shared between Discover and GOTY nominee resolution).
+List<Game> get curatedPlayStationCatalog => _curatedPlayStationCatalog;
+
 const List<Game> _curatedPlayStationCatalog = [
   Game(
     id: 'curated_astro_bot',

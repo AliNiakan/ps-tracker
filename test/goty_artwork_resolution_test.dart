@@ -204,11 +204,12 @@ void main() {
       expect(firstAttempt.source, 'placeholder');
       expect(attempts, 2);
 
-      // Next visit retries cleanly because failure was NOT permanently cached.
+      // Next visit retries cleanly with ignoreCooldown when recovering.
       final secondAttempt = await GotyNomineesService.instance.resolveNominee(
         nominee,
         localGames: const [],
         databaseLookup: (_) async => const [],
+        ignoreCooldown: true,
         rawgLookup: (_) async => [
           Game(
             id: 'rawg_22511',
@@ -222,6 +223,84 @@ void main() {
       expect(secondAttempt.source, 'rawg');
       expect(secondAttempt.coverUrl, 'https://media.rawg.io/media/botw.jpg');
       expect(secondAttempt.matchedGame?.externalId, '22511');
+    });
+
+    test('deduplicates concurrent requests for the same nominee', () async {
+      const nominee = GotyNominee(
+        year: 2024,
+        gameId: 'tga_2024_shadow_erdtree',
+        gameTitle: 'Elden Ring: Shadow of the Erdtree',
+      );
+      var rawgCalls = 0;
+
+      final futures = List.generate(
+        4,
+        (_) => GotyNomineesService.instance.resolveNominee(
+          nominee,
+          localGames: const [],
+          databaseLookup: (_) async => const [],
+          rawgLookup: (_) async {
+            rawgCalls++;
+            await Future<void>.delayed(const Duration(milliseconds: 25));
+            return [
+              Game(
+                id: 'rawg_999111',
+                title: 'Elden Ring: Shadow of the Erdtree',
+                coverUrl: 'https://media.rawg.io/media/erdtree.jpg',
+                releaseDate: DateTime(2024, 6, 21),
+                externalId: '999111',
+              ),
+            ];
+          },
+        ),
+      );
+
+      final results = await Future.wait(futures);
+      expect(rawgCalls, 1);
+      for (final r in results) {
+        expect(r.source, 'rawg');
+        expect(r.coverUrl, 'https://media.rawg.io/media/erdtree.jpg');
+      }
+    });
+
+    test('resolves Final Fantasy VII Rebirth from curated catalog offline', () async {
+      const nominee = GotyNominee(
+        year: 2024,
+        gameId: 'tga_2024_final_fantasy_vii_rebirth',
+        gameTitle: 'Final Fantasy VII Rebirth',
+      );
+
+      final resolved = await GotyNomineesService.instance.resolveNominee(
+        nominee,
+        localGames: const [],
+        databaseLookup: (_) async => const [],
+        rawgLookup: (_) async => const [],
+      );
+
+      expect(resolved.source, 'curated');
+      expect(resolved.coverUrl, isNotNull);
+      expect(resolved.coverUrl!.contains('Final_Fantasy_VII_Rebirth'), isTrue);
+    });
+
+    test('parses persistent artwork mapping fields from Supabase JSON', () {
+      final nominee = GotyNominee.fromJson({
+        'year': 2024,
+        'game_id': 'tga_2024_astro_bot',
+        'game_title': 'Astro Bot',
+        'is_official_winner': true,
+        'award_category': 'Game of the Year',
+        'canonical_game_id': 'uuid-astro',
+        'external_provider': 'rawg',
+        'external_game_id': '981123',
+        'artwork_url': 'https://media.rawg.io/media/astro.jpg',
+        'artwork_status': 'verified',
+      });
+
+      expect(nominee.hasVerifiedArtwork, isTrue);
+      expect(nominee.canonicalGameId, 'uuid-astro');
+      expect(nominee.externalProvider, 'rawg');
+      expect(nominee.externalGameId, '981123');
+      expect(nominee.artworkStatus, 'verified');
     });
   });
 }

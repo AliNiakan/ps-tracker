@@ -11,6 +11,11 @@ class GotyNominee extends Equatable {
     this.isOfficialWinner = false,
     this.awardCategory = 'Game of the Year',
     this.coverUrl,
+    this.canonicalGameId,
+    this.externalProvider,
+    this.externalGameId,
+    this.artworkStatus = 'pending',
+    this.artworkVerifiedAt,
   });
 
   final int year;
@@ -19,17 +24,39 @@ class GotyNominee extends Equatable {
   final bool isOfficialWinner;
   final String awardCategory;
   final String? coverUrl;
+  final String? canonicalGameId;
+  final String? externalProvider;
+  final String? externalGameId;
+  final String artworkStatus; // 'pending' | 'verified' | 'missing'
+  final DateTime? artworkVerifiedAt;
 
-  GotyNominee copyWith({String? coverUrl}) => GotyNominee(
+  bool get hasVerifiedArtwork =>
+      coverUrl != null && coverUrl!.trim().isNotEmpty;
+
+  GotyNominee copyWith({
+    String? coverUrl,
+    String? canonicalGameId,
+    String? externalProvider,
+    String? externalGameId,
+    String? artworkStatus,
+    DateTime? artworkVerifiedAt,
+  }) =>
+      GotyNominee(
         year: year,
         gameId: gameId,
         gameTitle: gameTitle,
         isOfficialWinner: isOfficialWinner,
         awardCategory: awardCategory,
         coverUrl: coverUrl ?? this.coverUrl,
+        canonicalGameId: canonicalGameId ?? this.canonicalGameId,
+        externalProvider: externalProvider ?? this.externalProvider,
+        externalGameId: externalGameId ?? this.externalGameId,
+        artworkStatus: artworkStatus ?? this.artworkStatus,
+        artworkVerifiedAt: artworkVerifiedAt ?? this.artworkVerifiedAt,
       );
 
   factory GotyNominee.fromJson(Map<String, dynamic> json) {
+    final artworkUrl = json['artwork_url']?.toString().trim();
     return GotyNominee(
       year: (json['year'] as num).toInt(),
       gameId: json['game_id']?.toString() ?? '',
@@ -37,6 +64,14 @@ class GotyNominee extends Equatable {
       isOfficialWinner: json['is_official_winner'] == true,
       awardCategory:
           json['award_category']?.toString() ?? 'Game of the Year',
+      coverUrl: (artworkUrl?.isNotEmpty ?? false) ? artworkUrl : null,
+      canonicalGameId: json['canonical_game_id']?.toString(),
+      externalProvider: json['external_provider']?.toString(),
+      externalGameId: json['external_game_id']?.toString(),
+      artworkStatus: json['artwork_status']?.toString() ?? 'pending',
+      artworkVerifiedAt: json['artwork_verified_at'] != null
+          ? DateTime.tryParse(json['artwork_verified_at'].toString())
+          : null,
     );
   }
 
