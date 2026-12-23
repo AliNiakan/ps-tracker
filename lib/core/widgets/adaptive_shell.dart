@@ -174,6 +174,12 @@ class AdaptiveShell extends StatelessWidget {
                   onTap: () => context.push('/cant-wait-for'),
                 ),
                 _SidebarNavButton(
+                  label: 'Upcoming Games',
+                  icon: Icons.event_available_outlined,
+                  selected: false,
+                  onTap: () => context.push('/upcoming'),
+                ),
+                _SidebarNavButton(
                   label: 'Want to Play',
                   icon: Icons.bookmark_border_rounded,
                   selected: false,
@@ -241,50 +247,65 @@ class _SidebarNavButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-      child: Material(
-        color: selected ? AppColors.psBlueSubtle : Colors.transparent,
-        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-        child: InkWell(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        child: Material(
+          color: selected ? AppColors.bgElevated : Colors.transparent,
           borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-          onTap: onTap,
-          hoverColor: AppColors.bgHover.withValues(alpha: 0.6),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Row(
-              children: [
-                Icon(
-                  icon,
-                  size: 20,
-                  color: selected ? AppColors.psBlueBright : AppColors.textSecondary,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                      color: selected ? AppColors.textPrimary : AppColors.textSecondary,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+            onTap: onTap,
+            hoverColor: AppColors.bgHover.withValues(alpha: 0.6),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+              child: Row(
+                children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 140),
+                    width: 2.5,
+                    height: 16,
+                    margin: const EdgeInsets.only(right: 9),
+                    decoration: BoxDecoration(
+                      color: selected ? AppColors.psBlueBright : Colors.transparent,
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
-                ),
-                if (badgeCount > 0)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: AppColors.psBlue,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
+                  Icon(
+                    icon,
+                    size: 19,
+                    color: selected ? AppColors.psBlueBright : AppColors.textSecondary,
+                  ),
+                  const SizedBox(width: 11),
+                  Expanded(
                     child: Text(
-                      '$badgeCount',
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
+                      label,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                        color: selected ? AppColors.textPrimary : AppColors.textSecondary,
                       ),
                     ),
                   ),
-              ],
+                  if (badgeCount > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: AppColors.psBlue,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '$badgeCount',
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),

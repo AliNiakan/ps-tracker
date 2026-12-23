@@ -7,6 +7,7 @@ import '../../core/widgets/ps_avatar.dart';
 import '../../core/widgets/ps_badge.dart';
 import '../../core/widgets/ps_card.dart';
 import '../../core/widgets/ps_empty_state.dart';
+import '../../core/widgets/ps_skeleton.dart';
 import '../../core/widgets/rating_display.dart';
 import '../../models/compatibility.dart';
 import '../../models/profile.dart';
@@ -120,7 +121,10 @@ class _CompareReviewsScreenState extends ConsumerState<CompareReviewsScreen> {
       future: _future,
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
+          return const Padding(
+            padding: EdgeInsets.all(AppSpacing.md),
+            child: PsGridSkeleton(itemCount: 4),
+          );
         }
         if (snap.hasError) {
           return Padding(
@@ -285,8 +289,8 @@ class _CompareReviewsScreenState extends ConsumerState<CompareReviewsScreen> {
                 builder: (context, snap) {
                   if (snap.connectionState == ConnectionState.waiting) {
                     return const Padding(
-                      padding: EdgeInsets.all(AppSpacing.xl),
-                      child: Center(child: CircularProgressIndicator()),
+                      padding: EdgeInsets.all(AppSpacing.md),
+                      child: PsGridSkeleton(itemCount: 2),
                     );
                   }
                   if (snap.hasError) {

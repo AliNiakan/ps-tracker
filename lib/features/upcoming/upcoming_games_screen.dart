@@ -399,7 +399,10 @@ class _UpcomingGamesScreenState extends State<UpcomingGamesScreen>
         ),
         Expanded(
           child: _loadingLeaderboard
-              ? const Center(child: CircularProgressIndicator())
+              ? const Padding(
+                  padding: EdgeInsets.all(AppSpacing.md),
+                  child: PsGridSkeleton(itemCount: 4),
+                )
               : _leaderboard.isEmpty
                   ? Padding(
                       padding: const EdgeInsets.all(AppSpacing.md),

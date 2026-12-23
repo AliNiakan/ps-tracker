@@ -347,7 +347,7 @@ class _QuickScorePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = RatingStyle.forScore(score);
-    final label = score == 10.0 ? '10 Plat' : score.toStringAsFixed(score % 1 == 0 ? 0 : 1);
+    final label = score == 10.0 ? '10 GOAT' : score.toStringAsFixed(score % 1 == 0 ? 0 : 1);
     return InkWell(
       borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
       onTap: onTap,

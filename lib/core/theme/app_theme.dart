@@ -186,6 +186,101 @@ class AppTheme {
           side: const BorderSide(color: AppColors.borderStrong),
         ),
       ),
+      tabBarTheme: TabBarThemeData(
+        indicatorColor: AppColors.psBlueBright,
+        indicatorSize: TabBarIndicatorSize.label,
+        dividerColor: AppColors.border,
+        labelColor: AppColors.textPrimary,
+        unselectedLabelColor: AppColors.textMuted,
+        labelStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+        unselectedLabelStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w500),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: AppColors.bgSecondary,
+        surfaceTintColor: Colors.transparent,
+        dragHandleColor: AppColors.borderStrong,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+          side: BorderSide(color: AppColors.borderStrong),
+        ),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: AppColors.bgElevated,
+        surfaceTintColor: Colors.transparent,
+        textStyle: textTheme.bodyMedium?.copyWith(color: AppColors.textPrimary),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+          side: const BorderSide(color: AppColors.borderStrong),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.psBlue,
+          foregroundColor: AppColors.textPrimary,
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+          ),
+          textStyle: textTheme.labelLarge,
+        ),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          minimumSize: const Size(44, 44),
+          foregroundColor: AppColors.textSecondary,
+        ),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return AppColors.textPrimary;
+          }
+          return AppColors.textMuted;
+        }),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return AppColors.psBlue;
+          }
+          return AppColors.bgElevated;
+        }),
+        trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return AppColors.psBlue;
+          }
+          return AppColors.borderStrong;
+        }),
+      ),
+      sliderTheme: SliderThemeData(
+        trackHeight: 3,
+        activeTrackColor: AppColors.psBlueBright,
+        inactiveTrackColor: AppColors.bgHover,
+        thumbColor: AppColors.textPrimary,
+        overlayColor: AppColors.psBlueBright.withValues(alpha: 0.14),
+        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: AppColors.psBlueBright,
+        linearTrackColor: AppColors.bgElevated,
+        circularTrackColor: AppColors.bgElevated,
+      ),
+      listTileTheme: ListTileThemeData(
+        iconColor: AppColors.textSecondary,
+        textColor: AppColors.textPrimary,
+        subtitleTextStyle: textTheme.bodySmall,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      ),
+      tooltipTheme: TooltipThemeData(
+        decoration: BoxDecoration(
+          color: AppColors.bgElevated,
+          borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+          border: Border.all(color: AppColors.borderStrong),
+        ),
+        textStyle: textTheme.bodySmall?.copyWith(color: AppColors.textPrimary),
+      ),
+      hoverColor: AppColors.bgHover.withValues(alpha: 0.45),
+      focusColor: AppColors.psBlueBright.withValues(alpha: 0.12),
+      splashColor: AppColors.psBlueBright.withValues(alpha: 0.08),
     );
   }
 }
