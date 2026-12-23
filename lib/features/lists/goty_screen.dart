@@ -13,7 +13,6 @@ import '../../models/goty_nominee.dart';
 import '../../models/lists.dart';
 import '../../models/user_game.dart';
 import '../../providers/library_provider.dart';
-import '../../services/game_metadata_provider.dart';
 import '../../services/goty_nominees_service.dart';
 
 class GotyScreen extends ConsumerStatefulWidget {
@@ -509,7 +508,7 @@ class _GotyVisualPickerSheetState extends State<_GotyVisualPickerSheet>
   final _searchCtrl = TextEditingController();
   late final TextEditingController _notesCtrl;
   late final TabController _tabCtrl;
-  final Map<String, String?> _nomineeCovers = {};
+  final Map<String, ResolvedGotyNominee> _resolvedNominees = {};
   late bool _filterByReleaseYear;
   Game? _selectedGame;
   bool _saving = false;
@@ -534,24 +533,43 @@ class _GotyVisualPickerSheetState extends State<_GotyVisualPickerSheet>
     }
 
     if (hasNominees) {
-      _resolveNomineeCovers();
+      final localGames = widget.games.map((ug) => ug.game).toList();
+      // Priority 1A: Synchronously reuse matching library records on frame 1
+      // (zero flicker, zero unnecessary network calls).
+      final pending = <GotyNominee>[];
+      for (final n in widget.nominees) {
+        final libMatch =
+            GotyNomineesService.instance.matchFromLibrarySync(n, localGames);
+        if (libMatch != null) {
+          _resolvedNominees[n.gameId] = libMatch;
+        } else {
+          pending.add(n);
+        }
+      }
+      if (pending.isNotEmpty) {
+        _resolveMissingNominees(pending, localGames);
+      }
     }
   }
 
-  Future<void> _resolveNomineeCovers() async {
-    final localGames = widget.games.map((ug) => ug.game).toList();
-    final provider = CompositeGameMetadataProvider();
-    for (final n in widget.nominees) {
-      final url = await GotyNomineesService.instance.resolveCoverUrl(
-        n,
-        localGames: localGames,
-        metadataProvider: provider,
-      );
-      if (!mounted) return;
-      if (url != null) {
-        setState(() => _nomineeCovers[n.gameId] = url);
-      }
-    }
+  /// Resolves remaining nominees in parallel (DB -> cache -> RAWG with retry)
+  /// and updates each card progressively as soon as its artwork arrives.
+  Future<void> _resolveMissingNominees(
+    List<GotyNominee> pending,
+    List<Game> localGames,
+  ) async {
+    await Future.wait(
+      pending.map((nominee) async {
+        final resolved = await GotyNomineesService.instance.resolveNominee(
+          nominee,
+          localGames: localGames,
+        );
+        if (!mounted) return;
+        if (resolved.coverUrl != null || resolved.matchedGame != null) {
+          setState(() => _resolvedNominees[nominee.gameId] = resolved);
+        }
+      }),
+    );
   }
 
   @override
@@ -682,20 +700,24 @@ class _GotyVisualPickerSheetState extends State<_GotyVisualPickerSheet>
       ),
       itemBuilder: (context, index) {
         final nominee = widget.nominees[index];
-        final coverUrl = _nomineeCovers[nominee.gameId] ?? nominee.coverUrl;
+        final resolved = _resolvedNominees[nominee.gameId];
+        final coverUrl = resolved?.coverUrl ?? nominee.coverUrl;
         final isSelected = _isGameSelected(nominee.gameTitle, nominee.gameId);
 
         return InkWell(
           onTap: () {
             setState(() {
-              _selectedGame = Game(
-                id: nominee.gameId,
-                title: nominee.gameTitle,
-                coverUrl: coverUrl,
-                releaseDate: DateTime(nominee.year),
-                source: 'tga_nominee',
-                externalId: nominee.gameId,
-              );
+              // Reuse canonical matched game record (library / DB / RAWG)
+              // whenever available so IDs and artwork stay consistent.
+              _selectedGame = resolved?.matchedGame ??
+                  Game(
+                    id: nominee.gameId,
+                    title: nominee.gameTitle,
+                    coverUrl: coverUrl,
+                    releaseDate: DateTime(nominee.year),
+                    source: 'tga_nominee',
+                    externalId: nominee.gameId,
+                  );
             });
           },
           borderRadius: BorderRadius.circular(8),

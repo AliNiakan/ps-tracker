@@ -115,7 +115,7 @@ class GameCoverImage extends StatelessWidget {
                     memCacheWidth: effectiveDecodeWidth,
                     filterQuality: FilterQuality.medium,
                     fadeInDuration: const Duration(milliseconds: 140),
-                    placeholder: (_, __) => _FallbackCover(title: title),
+                    placeholder: (_, __) => _LoadingCover(title: title),
                     errorWidget: (_, __, ___) => _FallbackCover(title: title),
                   )
                 : _FallbackCover(title: title),
@@ -480,6 +480,29 @@ class _FallbackCover extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LoadingCover extends StatelessWidget {
+  const _LoadingCover({required this.title});
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.bgElevated,
+      ),
+      alignment: Alignment.center,
+      child: const SizedBox(
+        width: 18,
+        height: 18,
+        child: CircularProgressIndicator(
+          strokeWidth: 1.8,
+          color: AppColors.textMuted,
         ),
       ),
     );

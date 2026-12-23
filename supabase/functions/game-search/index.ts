@@ -81,6 +81,10 @@ Deno.serve(async (req) => {
     const query = url.searchParams.get("q") ?? "";
     const ordering = url.searchParams.get("ordering") ?? "-added";
     const pageSize = url.searchParams.get("page_size") ?? (mode === "upcoming" ? "30" : "20");
+    // Strictly opt-in for resolving official GOTY nominee artwork (including
+    // Nintendo/Xbox/PC nominees). Discover & Upcoming stay strictly PlayStation-only.
+    const includeAllPlatforms =
+      mode !== "upcoming" && url.searchParams.get("include_all_platforms") === "true";
 
     if (!rawgKey) {
       return new Response(
@@ -97,7 +101,9 @@ Deno.serve(async (req) => {
     // 27 (PS1), 19 (PS Vita), 17 (PSP).
     const rawgUrl = new URL("https://api.rawg.io/api/games");
     rawgUrl.searchParams.set("key", rawgKey);
-    rawgUrl.searchParams.set("platforms", "187,18,16,15,27,19,17");
+    if (!includeAllPlatforms) {
+      rawgUrl.searchParams.set("platforms", "187,18,16,15,27,19,17");
+    }
     rawgUrl.searchParams.set("page_size", pageSize);
     rawgUrl.searchParams.set("ordering", ordering);
 
@@ -116,12 +122,12 @@ Deno.serve(async (req) => {
     const rawResults = Array.isArray(data.results) ? data.results : [];
 
     // Deduplicate by stable external ID AND strictly drop any title without a
-    // verified PlayStation platform (prevents PC/Xbox/Nintendo-only leaks).
+    // verified PlayStation platform (unless explicitly opt-in for GOTY artwork).
     const seen = new Set<string>();
     const deduped = rawResults.filter((item: Record<string, unknown>) => {
       const id = String(item?.id ?? "");
       if (!id || seen.has(id)) return false;
-      if (extractPsPlatforms(item).length === 0) return false;
+      if (!includeAllPlatforms && extractPsPlatforms(item).length === 0) return false;
       seen.add(id);
       return true;
     });

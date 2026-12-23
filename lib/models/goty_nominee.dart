@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'game.dart';
 
 /// Official The Game Awards historical nominee/winner record.
 /// Kept strictly separate from a user's Personal GOTY (`GameOfTheYear`).
@@ -39,9 +40,9 @@ class GotyNominee extends Equatable {
     );
   }
 
-  /// Normalizes game titles for safe matching (case/punctuation-insensitive).
+  /// Normalizes game titles for safe matching (case/punctuation/Roman-numeral-insensitive).
   static String normalizeTitle(String title) {
-    return title
+    var out = title
         .toLowerCase()
         .replaceAll('ö', 'o')
         .replaceAll('ō', 'o')
@@ -49,6 +50,123 @@ class GotyNominee extends Equatable {
         .replaceAll('’', "'")
         .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
         .trim();
+
+    // Normalize common trailing/standalone Roman numerals so "Alan Wake II"
+    // matches "Alan Wake 2", "Dark Souls II" matches "Dark Souls 2", etc.
+    const romanMap = <String, String>{
+      'viii': '8',
+      'vii': '7',
+      'vi': '6',
+      'iv': '4',
+      'iii': '3',
+      'ii': '2',
+    };
+    final tokens = out.split(' ').where((t) => t.isNotEmpty).map((t) {
+      return romanMap[t] ?? t;
+    });
+    return tokens.join(' ');
+  }
+
+  /// Strips common edition suffixes (e.g. "Remastered", "Deluxe Edition",
+  /// "Director's Cut") while preserving sequel numbers and subtitles.
+  static String stripEditionSuffix(String normalizedTitle) {
+    var out = normalizedTitle;
+    const suffixes = [
+      ' game of the year edition',
+      ' goty edition',
+      ' deluxe edition',
+      ' definitive edition',
+      ' complete edition',
+      ' standard edition',
+      ' collectors edition',
+      ' collector s edition',
+      ' directors cut',
+      ' director s cut',
+      ' enhanced edition',
+      ' legendary edition',
+      ' special edition',
+      ' ultimate edition',
+      ' digital deluxe edition',
+      ' remastered',
+      ' hd',
+      ' ps5',
+      ' ps4',
+    ];
+    for (final s in suffixes) {
+      if (out.endsWith(s)) {
+        out = out.substring(0, out.length - s.length).trim();
+      }
+    }
+    return out;
+  }
+
+  /// Strict matcher that reuses the best canonical [Game] record for [nominee].
+  /// Priority:
+  /// 1. Exact normalized title + release year within ±1 year (prefers cover + numeric RAWG ID)
+  /// 2. Exact normalized title (preferring cover + numeric RAWG ID)
+  /// 3. Edition-stripped base title + release year within ±1 year (prevents wrong remakes/sequels)
+  static Game? findBestMatchingGame(
+    GotyNominee nominee,
+    Iterable<Game> candidates, {
+    bool requireCover = false,
+  }) {
+    final targetNorm = normalizeTitle(nominee.gameTitle);
+    final targetBase = stripEditionSuffix(targetNorm);
+
+    Game? best;
+    var bestScore = -1;
+
+    for (final g in candidates) {
+      final hasCover = g.coverUrl != null && g.coverUrl!.trim().isNotEmpty;
+      if (requireCover && !hasCover) continue;
+
+      final candNorm = normalizeTitle(g.title);
+      final candBase = stripEditionSuffix(candNorm);
+      final candYear = g.releaseDate?.year;
+      final yearMatches =
+          candYear != null && (candYear - nominee.year).abs() <= 1;
+      final yearFarOff =
+          candYear != null && (candYear - nominee.year).abs() > 2;
+
+      int score = -1;
+      if (candNorm == targetNorm) {
+        if (yearMatches) {
+          score = 100;
+        } else if (candYear == null) {
+          score = 85;
+        } else if (!yearFarOff) {
+          score = 75;
+        } else {
+          // Exact title match but different release year (e.g. remake/re-release):
+          // still acceptable when nothing closer exists, ranked below exact year.
+          score = 50;
+        }
+      } else if (candBase == targetBase && targetBase.isNotEmpty) {
+        if (yearMatches) {
+          score = 70;
+        } else if (candYear == null) {
+          score = 60;
+        } else {
+          // Reject different-edition matches when release year clearly differs
+          // (avoids confusing Resident Evil 4 2005 with 2023 remake).
+          continue;
+        }
+      } else {
+        continue;
+      }
+
+      if (hasCover) score += 20;
+      if (g.externalId != null && int.tryParse(g.externalId!) != null) {
+        score += 5;
+      }
+
+      if (score > bestScore) {
+        bestScore = score;
+        best = g;
+      }
+    }
+
+    return best;
   }
 
   @override
