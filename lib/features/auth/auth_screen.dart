@@ -125,8 +125,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                   ],
                   PsCard(
                     padding: const EdgeInsets.all(AppSpacing.lg),
-                    child: Form(
-                      key: _formKey,
+                    child: AutofillGroup(
+                      child: Form(
+                        key: _formKey,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -145,6 +146,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                           if (_isSignUp) ...[
                             TextFormField(
                               controller: _displayNameCtrl,
+                              autofillHints: const [AutofillHints.name],
                               decoration: const InputDecoration(
                                 labelText: 'Display Name',
                                 hintText: 'e.g. HunterAli',
@@ -155,6 +157,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                             const SizedBox(height: AppSpacing.sm),
                             TextFormField(
                               controller: _usernameCtrl,
+                              autofillHints: const [AutofillHints.newUsername],
                               decoration: const InputDecoration(
                                 labelText: 'Username',
                                 hintText: 'letters, numbers, underscore',
@@ -166,6 +169,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                           TextFormField(
                             controller: _emailCtrl,
                             keyboardType: TextInputType.emailAddress,
+                            autofillHints: const [AutofillHints.email],
                             decoration: const InputDecoration(
                               labelText: 'Email',
                               hintText: 'you@example.com',
@@ -176,9 +180,17 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                           TextFormField(
                             controller: _passwordCtrl,
                             obscureText: _obscurePassword,
+                            autofillHints: [
+                              _isSignUp
+                                  ? AutofillHints.newPassword
+                                  : AutofillHints.password,
+                            ],
                             decoration: InputDecoration(
                               labelText: 'Password',
                               suffixIcon: IconButton(
+                                tooltip: _obscurePassword
+                                    ? 'Show password'
+                                    : 'Hide password',
                                 icon: Icon(
                                   _obscurePassword
                                       ? Icons.visibility_outlined
@@ -248,6 +260,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                           ),
                         ],
                       ),
+                    ),
                     ),
                   ),
                 ],

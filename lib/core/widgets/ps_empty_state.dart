@@ -23,8 +23,8 @@ class PsEmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
-        child: PsCard(
+        constraints: const BoxConstraints(maxWidth: 400),
+        child: Padding(
           padding: const EdgeInsets.all(AppSpacing.lg),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -32,10 +32,11 @@ class PsEmptyState extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: AppColors.psBlueSubtle,
+                  color: AppColors.bgElevated,
                   borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.border),
                 ),
-                child: Icon(icon, size: 28, color: AppColors.psBlueBright),
+                child: Icon(icon, size: 26, color: AppColors.textSecondary),
               ),
               const SizedBox(height: AppSpacing.md),
               Text(

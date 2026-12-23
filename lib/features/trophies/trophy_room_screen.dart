@@ -122,6 +122,14 @@ class TrophyRoomScreen extends ConsumerWidget {
                         silver: totalSilver,
                         bronze: totalBronze,
                       ),
+                      const SizedBox(height: 14),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(3),
+                        child: LinearProgressIndicator(
+                          value: (avgCompletion / 100).clamp(0.0, 1.0),
+                          minHeight: 4,
+                        ),
+                      ),
                       if (psn == null) ...[
                         const SizedBox(height: 12),
                         OutlinedButton.icon(
@@ -229,11 +237,10 @@ class TrophyRoomScreen extends ConsumerWidget {
                     ),
                     itemBuilder: (context, index) {
                       final ug = platinumGames[index];
-                      return PsCard(
-                        padding: const EdgeInsets.all(8),
-                        isPlatinum: true,
+                      return InkWell(
                         onTap: () =>
                             context.push('/game/${ug.gameId}', extra: ug),
+                        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -242,6 +249,7 @@ class TrophyRoomScreen extends ConsumerWidget {
                                 title: ug.game.title,
                                 coverUrl: ug.game.coverUrl,
                                 width: double.infinity,
+                                borderRadius: AppSpacing.radiusMd,
                                 isPlatinum: true,
                                 isGoty: libraryState.gotyYearFor(ug.gameId) !=
                                     null,
@@ -253,13 +261,13 @@ class TrophyRoomScreen extends ConsumerWidget {
                               ug.game.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.titleMedium,
+                              style: Theme.of(context).textTheme.titleSmall,
                             ),
-                            const SizedBox(height: 4),
+                            const SizedBox(height: 3),
                             Row(
                               children: [
                                 const TrophySvgIcon(
-                                    type: TrophyType.platinum, size: 15),
+                                    type: TrophyType.platinum, size: 14),
                                 const SizedBox(width: 4),
                                 Text(
                                   ug.platform,
@@ -268,7 +276,7 @@ class TrophyRoomScreen extends ConsumerWidget {
                                 const Spacer(),
                                 if (ug.isPsnVerified)
                                   const Icon(Icons.verified_rounded,
-                                      size: 14, color: AppColors.psBlueBright),
+                                      size: 13, color: AppColors.psBlueBright),
                               ],
                             ),
                           ],

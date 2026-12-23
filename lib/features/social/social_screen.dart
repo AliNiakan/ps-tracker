@@ -75,7 +75,10 @@ class _SocialScreenState extends ConsumerState<SocialScreen> {
         bottom: auth.isAuthenticated
             ? PreferredSize(
                 preferredSize: const Size.fromHeight(48),
-                child: Padding(
+                child: Container(
+                  decoration: const BoxDecoration(
+                    border: Border(bottom: BorderSide(color: AppColors.border)),
+                  ),
                   padding: const EdgeInsets.fromLTRB(
                     AppSpacing.md,
                     0,
