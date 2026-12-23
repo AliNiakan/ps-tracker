@@ -423,7 +423,7 @@ void main() {
 
     test('GotyScreen pre-creates yearly categories and filters by release year', () {
       final years = GotyScreen.buildYearList(const [], currentYear: 2026);
-      expect(years, [2026, 2025, 2024, 2023]);
+      expect(years, [for (var y = 2026; y >= 2014; y--) y]);
 
       final games = [
         UserGame(

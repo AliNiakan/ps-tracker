@@ -257,8 +257,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
+    expect(find.text('GOTY 2026'), findsOneWidget);
     expect(find.text('GOTY 2025'), findsOneWidget);
-    expect(find.text('GOTY 2024'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('GOTY 2023'),
+      250,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text('GOTY 2023'), findsOneWidget);
     await tester.binding.setSurfaceSize(null);
   });
