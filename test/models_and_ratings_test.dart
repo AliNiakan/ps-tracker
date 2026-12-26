@@ -196,7 +196,8 @@ void main() {
         trophyProgress: 0,
       );
       expect(zeroManualOverride.effectiveStatus, GameStatus.playing);
-      expect(zeroManualOverride.isCurrentlyPlaying, isTrue);
+      // 0% progress with no lastPlayedAt must not appear as Currently Playing.
+      expect(zeroManualOverride.isCurrentlyPlaying, isFalse);
 
       final startedWithTrophies = UserGame(
         id: 'ug1',
@@ -316,8 +317,9 @@ void main() {
       expect(recent.isCurrentlyPlaying, isTrue);
       expect(stale.effectiveStatus, GameStatus.dropped);
       expect(stale.isCurrentlyPlaying, isFalse);
+      // Manual status is preserved, but >23 days inactive removes Currently Playing.
       expect(manual.effectiveStatus, GameStatus.playing);
-      expect(manual.isCurrentlyPlaying, isTrue);
+      expect(manual.isCurrentlyPlaying, isFalse);
     });
 
     test('RatingComparisonEntry requires >= 3 ratings for community average', () {

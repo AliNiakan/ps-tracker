@@ -6,23 +6,51 @@ import 'trophy_icon.dart';
 import '../../models/game.dart';
 
 /// Platinum-count player ranks (separate from game quality ratings / Tier Lists).
+/// Early progression preserved for 0–9; advances every 10 Platinum trophies from 10+:
 /// - 0: Unranked
 /// - 1–2: Copper
 /// - 3–5: Bronze
 /// - 6–9: Silver
-/// - 10+: Gold (distinctive deep blue treatment)
+/// - 10–19: Gold
+/// - 20–29: Platinum
+/// - 30–39: Platinum II
+/// - 40–49: Diamond
+/// - 50–59: Diamond II
+/// - 60–69: Master
+/// - 70–79: Master II
+/// - 80–89: Grandmaster
+/// - 90–99: Grandmaster II
+/// - 100+: Legend
 enum PlatinumRank {
   unranked('Unranked', 0),
   copper('Copper', 1),
   bronze('Bronze', 3),
   silver('Silver', 6),
-  gold('Gold', 10);
+  gold('Gold', 10),
+  platinum('Platinum', 20),
+  platinum2('Platinum II', 30),
+  diamond('Diamond', 40),
+  diamond2('Diamond II', 50),
+  master('Master', 60),
+  master2('Master II', 70),
+  grandmaster('Grandmaster', 80),
+  grandmaster2('Grandmaster II', 90),
+  legend('Legend', 100);
 
   const PlatinumRank(this.label, this.minPlatinums);
   final String label;
   final int minPlatinums;
 
   static PlatinumRank fromCount(int platinumCount) {
+    if (platinumCount >= 100) return PlatinumRank.legend;
+    if (platinumCount >= 90) return PlatinumRank.grandmaster2;
+    if (platinumCount >= 80) return PlatinumRank.grandmaster;
+    if (platinumCount >= 70) return PlatinumRank.master2;
+    if (platinumCount >= 60) return PlatinumRank.master;
+    if (platinumCount >= 50) return PlatinumRank.diamond2;
+    if (platinumCount >= 40) return PlatinumRank.diamond;
+    if (platinumCount >= 30) return PlatinumRank.platinum2;
+    if (platinumCount >= 20) return PlatinumRank.platinum;
     if (platinumCount >= 10) return PlatinumRank.gold;
     if (platinumCount >= 6) return PlatinumRank.silver;
     if (platinumCount >= 3) return PlatinumRank.bronze;
@@ -30,12 +58,47 @@ enum PlatinumRank {
     return PlatinumRank.unranked;
   }
 
+  /// Displays prestige tier numeral above 100 Platinums (e.g. "Legend", "Legend II" at 110+).
+  static String displayLabelForCount(int platinumCount) {
+    final rank = fromCount(platinumCount);
+    if (rank != PlatinumRank.legend || platinumCount < 110) return rank.label;
+    final extra = (platinumCount - 100) ~/ 10;
+    return 'Legend ${_romanNumeral(extra + 1)}';
+  }
+
+  static String _romanNumeral(int n) {
+    const vals = [10, 9, 5, 4, 1];
+    const syms = ['X', 'IX', 'V', 'IV', 'I'];
+    var rem = n;
+    final sb = StringBuffer();
+    for (var i = 0; i < vals.length; i++) {
+      while (rem >= vals[i]) {
+        sb.write(syms[i]);
+        rem -= vals[i];
+      }
+    }
+    return sb.toString();
+  }
+
+  bool get isPrestige =>
+      this == PlatinumRank.gold ||
+      minPlatinums >= PlatinumRank.platinum.minPlatinums;
+
   Color get color => switch (this) {
         PlatinumRank.unranked => AppColors.textMuted,
         PlatinumRank.copper => AppColors.rankCopper,
         PlatinumRank.bronze => AppColors.rankBronze,
         PlatinumRank.silver => AppColors.rankSilver,
         PlatinumRank.gold => AppColors.rankGoldDeepBlueBright,
+        PlatinumRank.platinum => const Color(0xFFCDE3FF),
+        PlatinumRank.platinum2 => const Color(0xFFE5F1FF),
+        PlatinumRank.diamond => const Color(0xFF7DD3FC),
+        PlatinumRank.diamond2 => const Color(0xFFBAE6FD),
+        PlatinumRank.master => const Color(0xFFFCD34D),
+        PlatinumRank.master2 => const Color(0xFFFDE68A),
+        PlatinumRank.grandmaster => const Color(0xFFFDA4AF),
+        PlatinumRank.grandmaster2 => const Color(0xFFFECDD3),
+        PlatinumRank.legend => const Color(0xFFFFF2B2),
       };
 
   Color get surfaceColor => switch (this) {
@@ -44,6 +107,15 @@ enum PlatinumRank {
         PlatinumRank.bronze => const Color(0xFF261C14),
         PlatinumRank.silver => const Color(0xFF1E2126),
         PlatinumRank.gold => const Color(0xFF10243D),
+        PlatinumRank.platinum => const Color(0xFF172230),
+        PlatinumRank.platinum2 => const Color(0xFF1B2838),
+        PlatinumRank.diamond => const Color(0xFF112530),
+        PlatinumRank.diamond2 => const Color(0xFF142B38),
+        PlatinumRank.master => const Color(0xFF2A2210),
+        PlatinumRank.master2 => const Color(0xFF2F2612),
+        PlatinumRank.grandmaster => const Color(0xFF2B181E),
+        PlatinumRank.grandmaster2 => const Color(0xFF331B22),
+        PlatinumRank.legend => const Color(0xFF2B2412),
       };
 
   Color get borderColor => switch (this) {
@@ -52,6 +124,15 @@ enum PlatinumRank {
         PlatinumRank.bronze => const Color(0xFFC2824C),
         PlatinumRank.silver => const Color(0xFFB7C0CB),
         PlatinumRank.gold => const Color(0xFF2F78CC),
+        PlatinumRank.platinum => const Color(0xFF8DBAE8),
+        PlatinumRank.platinum2 => const Color(0xFFB4D3F5),
+        PlatinumRank.diamond => const Color(0xFF38BDF8),
+        PlatinumRank.diamond2 => const Color(0xFF7DD3FC),
+        PlatinumRank.master => const Color(0xFFD99A26),
+        PlatinumRank.master2 => const Color(0xFFF0B944),
+        PlatinumRank.grandmaster => const Color(0xFFDC687C),
+        PlatinumRank.grandmaster2 => const Color(0xFFEC8496),
+        PlatinumRank.legend => const Color(0xFFE8BE4C),
       };
 }
 
@@ -103,14 +184,16 @@ class PlatinumRankBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rank = PlatinumRank.fromCount(platinumCount);
+    final label = PlatinumRank.displayLabelForCount(platinumCount);
     final isGold = rank == PlatinumRank.gold;
+    final isLegend = rank == PlatinumRank.legend;
     final text = showCount && platinumCount > 0
-        ? '${rank.label} · $platinumCount'
-        : rank.label;
+        ? '$label · $platinumCount'
+        : label;
 
     return Tooltip(
       message: platinumCount > 0
-          ? 'Platinum Rank: ${rank.label} ($platinumCount earned)'
+          ? 'Platinum Rank: $label ($platinumCount earned)'
           : 'Earn 1 Platinum trophy to unlock Copper Rank',
       child: Container(
         padding: EdgeInsets.symmetric(
@@ -118,22 +201,32 @@ class PlatinumRankBadge extends StatelessWidget {
           vertical: compact ? 3 : 4,
         ),
         decoration: BoxDecoration(
-          gradient: isGold
+          gradient: isLegend
               ? const LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [
-                    Color(0xFF102A4A),
-                    Color(0xFF1D4F8A),
-                    Color(0xFF0E223B),
+                    Color(0xFF3A2D12),
+                    Color(0xFF5A441A),
+                    Color(0xFF261D0D),
                   ],
                 )
-              : null,
-          color: isGold ? null : rank.surfaceColor,
+              : isGold
+                  ? const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Color(0xFF102A4A),
+                        Color(0xFF1D4F8A),
+                        Color(0xFF0E223B),
+                      ],
+                    )
+                  : null,
+          color: (isGold || isLegend) ? null : rank.surfaceColor,
           borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
           border: Border.all(
-            color: rank.borderColor.withValues(alpha: isGold ? 0.9 : 0.7),
-            width: isGold ? 1.2 : 1.0,
+            color: rank.borderColor.withValues(alpha: rank.isPrestige ? 0.9 : 0.7),
+            width: rank.isPrestige ? 1.2 : 1.0,
           ),
         ),
         child: Row(

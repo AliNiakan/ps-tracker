@@ -38,3 +38,4 @@ flutter:
   assets:
     - assets/svg/
     - assets/images/
+    - assets/images/platforms/

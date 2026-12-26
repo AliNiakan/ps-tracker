@@ -676,7 +676,7 @@ void main() {
     expect(PlatinumRank.fromCount(6), PlatinumRank.silver);
     expect(PlatinumRank.fromCount(9), PlatinumRank.silver);
     expect(PlatinumRank.fromCount(10), PlatinumRank.gold);
-    expect(PlatinumRank.fromCount(42), PlatinumRank.gold);
+    expect(PlatinumRank.fromCount(42), PlatinumRank.diamond);
 
     expect(PlatinumCollectionLevel.fromCount(0), PlatinumCollectionLevel.basic);
     expect(PlatinumCollectionLevel.fromCount(1), PlatinumCollectionLevel.bronze);

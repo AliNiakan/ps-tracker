@@ -4,6 +4,7 @@ import '../../models/user_game.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import 'game_cover_image.dart';
+import 'platform_logo_badge.dart';
 import 'ps_badge.dart';
 import 'ps_card.dart';
 import 'rating_display.dart';
@@ -60,11 +61,9 @@ class GameCard extends StatelessWidget {
                 Positioned(
                   top: 6,
                   left: 6,
-                  child: PsBadge(
-                    label: userGame.platform,
-                    color: AppColors.textPrimary,
+                  child: PlatformLogoBadge(
+                    platform: userGame.platform,
                     compact: true,
-                    overlay: true,
                   ),
                 ),
               ],

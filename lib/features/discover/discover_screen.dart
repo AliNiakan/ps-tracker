@@ -5,6 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/utils/date_formatters.dart';
 import '../../core/widgets/game_cover_image.dart';
+import '../../core/widgets/platform_logo_badge.dart';
 import '../../core/widgets/ps_badge.dart';
 import '../../core/widgets/ps_empty_state.dart';
 import '../../core/widgets/ps_skeleton.dart';
@@ -420,13 +421,11 @@ class _DiscoverPosterTile extends ConsumerWidget {
                   Positioned(
                     top: 6,
                     left: 6,
-                    child: PsBadge(
-                      label: game.platforms.isEmpty
+                    child: PlatformLogoBadge(
+                      platform: game.platforms.isEmpty
                           ? 'PS'
                           : game.platforms.first,
-                      color: AppColors.textPrimary,
                       compact: true,
-                      overlay: true,
                     ),
                   ),
                 ],

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/widgets/game_cover_image.dart';
+import '../../core/widgets/platform_logo_badge.dart';
 import '../../core/widgets/ps_badge.dart';
 import '../../core/widgets/ps_empty_state.dart';
 import '../../core/widgets/ps_skeleton.dart';
@@ -491,11 +492,9 @@ class _UpcomingGameCard extends StatelessWidget {
                     Positioned(
                       top: 6,
                       left: 6,
-                      child: PsBadge(
-                        label: game.platforms.first,
-                        color: AppColors.textPrimary,
+                      child: PlatformLogoBadge(
+                        platform: game.platforms.first,
                         compact: true,
-                        overlay: true,
                       ),
                     ),
                     if (myPrediction != null)

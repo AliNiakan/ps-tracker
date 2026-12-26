@@ -98,8 +98,8 @@ class GameCoverImage extends StatelessWidget {
     final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 2.0;
     final int? effectiveDecodeWidth = memCacheWidth ??
         ((width != null && width!.isFinite)
-            ? (width! * dpr).round().clamp(160, 720)
-            : 480);
+            ? (width! * dpr).round().clamp(140, 540)
+            : 360);
 
     final coverVisual = ClipRRect(
       borderRadius: BorderRadius.circular(innerRadius),
@@ -114,7 +114,7 @@ class GameCoverImage extends StatelessWidget {
                     fit: fit,
                     memCacheWidth: effectiveDecodeWidth,
                     filterQuality: FilterQuality.medium,
-                    fadeInDuration: const Duration(milliseconds: 140),
+                    fadeInDuration: const Duration(milliseconds: 90),
                     placeholder: (_, __) => _LoadingCover(title: title),
                     errorWidget: (_, __, ___) => _FallbackCover(title: title),
                   )

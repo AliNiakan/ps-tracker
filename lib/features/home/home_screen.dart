@@ -227,7 +227,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         onAction: () => context.go('/discover'),
                       ),
 
-                    const SizedBox(height: AppSpacing.xl),
+                    const SizedBox(height: AppSpacing.lg),
+
+                    // 3b. Compact Friends Activity Strip (App Friends only, real timestamps)
+                    if (auth.isAuthenticated) ...[
+                      _HomeFriendsActivityStrip(
+                        activities: socialState.activities,
+                        isLoading: socialState.isLoading &&
+                            socialState.activities.isEmpty,
+                        onSeeAll: () => context.go('/social'),
+                        onOpenProfile: (userId) => context.push('/user/$userId'),
+                      ),
+                      const SizedBox(height: AppSpacing.xl),
+                    ] else
+                      const SizedBox(height: AppSpacing.xl),
 
                     // 4. Recently Played Steam-like Poster Shelf
                     _SectionHeader(
@@ -1606,6 +1619,159 @@ class _IndexRow extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Compact Friends Activity strip shown directly below Currently Playing on Home.
+/// Displays up to 5 real recent activities from App Friends, sorted newest first.
+class _HomeFriendsActivityStrip extends StatelessWidget {
+  const _HomeFriendsActivityStrip({
+    required this.activities,
+    required this.isLoading,
+    required this.onSeeAll,
+    required this.onOpenProfile,
+  });
+
+  final List<SocialActivity> activities;
+  final bool isLoading;
+  final VoidCallback onSeeAll;
+  final ValueChanged<String> onOpenProfile;
+
+  @override
+  Widget build(BuildContext context) {
+    final sorted = [...activities]
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final recent = sorted.take(5).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _SectionHeader(
+          title: 'Friends Activity',
+          actionLabel: 'See All',
+          onAction: onSeeAll,
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        if (isLoading)
+          const SizedBox(
+            height: 76,
+            child: PsSkeletonBox(
+              width: double.infinity,
+              height: 76,
+              borderRadius: AppSpacing.radiusSm,
+            ),
+          )
+        else if (recent.isEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: AppColors.bgSecondary,
+              borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: const Text(
+              'No recent friend activity yet.',
+              style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
+            ),
+          )
+        else
+          SizedBox(
+            height: 82,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: recent.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (context, index) {
+                final event = recent[index];
+                final actorName = event.author?.psnOnlineId ??
+                    event.author?.displayName ??
+                    'Player';
+                return Container(
+                  width: 264,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppColors.bgSecondary,
+                    borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Row(
+                    children: [
+                      InkWell(
+                        onTap: () => onOpenProfile(event.userId),
+                        borderRadius: BorderRadius.circular(20),
+                        child: PsAvatar(
+                          displayName: actorName,
+                          imageUrl: event.author?.avatarUrl,
+                          radius: 17,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: InkWell(
+                          onTap: () => onOpenProfile(event.userId),
+                          borderRadius: BorderRadius.circular(4),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      actorName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.textPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    DateFormatters.relativeTime(event.createdAt),
+                                    style: const TextStyle(
+                                      fontSize: 10.5,
+                                      color: AppColors.textMuted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                event.summary,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  height: 1.25,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (event.gameCoverUrl?.isNotEmpty ?? false) ...[
+                        const SizedBox(width: 8),
+                        GameCoverImage(
+                          title: event.summary,
+                          coverUrl: event.gameCoverUrl,
+                          width: 34,
+                          height: 48,
+                          borderRadius: 4,
+                        ),
+                      ],
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+      ],
     );
   }
 }

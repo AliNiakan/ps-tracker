@@ -186,6 +186,10 @@ class UserGame extends Equatable {
   /// PSN game is considered dropped (manual statuses are never overwritten).
   static const int inactiveDaysThreshold = 21;
 
+  /// Number of days without activity after which a game is no longer considered
+  /// "Currently Playing" across Home, Profile, Friend Profile, and Library.
+  static const int currentlyPlayingMaxInactiveDays = 23;
+
   /// Normalized status combining trophy truth, 21-day inactivity rule, and manual selections:
   /// - Earned Platinum always displays as Platinum, never Completed.
   /// - Manual statuses are never overwritten.
@@ -221,9 +225,27 @@ class UserGame extends Equatable {
   bool get isCompletedWithoutPlatinum =>
       !isPlatinum && effectiveStatus == GameStatus.completed;
 
-  bool get isCurrentlyPlaying =>
-      effectiveStatus == GameStatus.playing ||
-      effectiveStatus == GameStatus.replaying;
+  /// Deterministic Currently Playing check against [now].
+  /// - Never includes Platinumed or 100% completed games.
+  /// - Never includes 0% progress games without actual activity.
+  /// - Excludes any game whose actual [lastPlayedAt] is missing or more than
+  ///   [currentlyPlayingMaxInactiveDays] (23) days ago.
+  /// - Preserves the underlying game record, playtime, trophies, and status.
+  bool isCurrentlyPlayingAt(DateTime now) {
+    if (isPlatinum || trophyProgress >= 100) return false;
+    final st = effectiveStatus;
+    if (st != GameStatus.playing && st != GameStatus.replaying) return false;
+    if (trophyProgress == 0 &&
+        totalEarnedTrophies == 0 &&
+        (playtimeMinutes ?? 0) == 0) {
+      return false;
+    }
+    final played = lastPlayedAt;
+    if (played == null) return false;
+    return now.difference(played).inDays <= currentlyPlayingMaxInactiveDays;
+  }
+
+  bool get isCurrentlyPlaying => isCurrentlyPlayingAt(DateTime.now());
 
   /// Cover border strictly reflects the user's personal QUALITY tier
   /// (never earned PSN trophy counts):
